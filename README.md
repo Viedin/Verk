@@ -2,9 +2,9 @@
 
 **Run C# jobs, Razor widgets, and small web apps on your own machine.** Verk gives you a dashboard for testing, scheduling, and deploying them. Each program runs in its own Docker container.
 
-A job can be a single `.cs` file. The [example below](#publish-your-first-report) turns seven numbers into this report, with a stable URL and a history of past runs.
+Start with [a single C# file](#publish-your-first-report) or build a dashboard of your own. In this example, **My desk** brings together five scheduled Razor widgets and a live coffee counter that saves each cup in SQLite.
 
-![Verk showing the weekly orders report with 259 orders, a daily average of 37, and a chart peaking on Saturday](docs/weekly-orders.png)
+![My desk with Stockholm weather, today’s agenda, an interactive coffee counter, site traffic, time tracking, and service health](docs/my-desk.png)
 
 ## What can you build?
 
@@ -14,7 +14,12 @@ A job can be a single `.cs` file. The [example below](#publish-your-first-report
 | [Widget](docs/guide.md#razor-widgets) | `Run.cs` and `Widget.razor` | Refresh a status tile every 15 minutes. The worker exits after rendering it. |
 | [App](docs/guide.md#apps-with-custom-pages) | `Run.cs` and `Pages/*.razor` | Run an internal tool with forms and its own SQLite database. |
 
-Pin widgets and live apps to **My desk**. Use **Runs** to inspect logs and results. Verk keeps drafts separate from deployed versions and checks that the exact source passed a test before deployment.
+Verk keeps drafts separate from deployed versions and checks that the exact source passed a test before deployment. Open **Library** to preview apps and widgets and pin them to **My desk**. In **Runs**, select a day and filter by **Issues** to investigate failures.
+
+<p align="center">
+  <a href="docs/library.png"><img src="docs/library.png" width="49%" alt="Library showing a running app and the next refresh time for each widget"></a>
+  <a href="docs/run-history.png"><img src="docs/run-history.png" width="49%" alt="Seven days of sample run history filtered to three failed runs on Monday"></a>
+</p>
 
 ## Quick start
 
@@ -57,6 +62,8 @@ await job.Report("Weekly orders")
 1. Choose **Upload draft**, then **Test run**. Check the report preview.
 2. Return to the job, choose **Deploy**, then **Run now**.
 3. Open [the published report](http://127.0.0.1:5080/reports/WeeklyOrders). Each successful run updates that URL and keeps the previous edition.
+
+![Verk showing the weekly orders report with 259 orders, a daily average of 37, and a chart peaking on Saturday](docs/weekly-orders.png)
 
 To schedule a job for Mondays at 08:00 in the host’s time zone, add `// verk: schedule 0 8 * * 1` below the package line before uploading. The schedule starts after deployment.
 
