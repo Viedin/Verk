@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageId>Verk.Client</PackageId>
+    <Version>1.10.0</Version>
+    <Authors>Verk</Authors>
+    <Description>Reads credentials and variables, keeps state between runs, turns web pages into Markdown, sends email, saves results and publishes reports for jobs that run on a Verk host.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="AngleSharp" Version="1.11.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Remove="build/Widget.razor.cs" />
+    <None Include="build/Verk.Client.targets;build/Widget.razor.cs;build/App.razor;build/_Imports.razor" Pack="true" PackagePath="build/" />
+  </ItemGroup>
+
+</Project>

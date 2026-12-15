@@ -1,0 +1,18 @@
+@baseUrl = http://127.0.0.1:5080
+@name = SharedCounter
+@token = {{$processEnv VERK_TOKEN}}
+
+### Check a deployed app
+GET {{baseUrl}}/api/apps/{{name}}
+Authorization: Bearer {{token}}
+
+### Start the server or get its current address
+POST {{baseUrl}}/api/apps/{{name}}/start
+Authorization: Bearer {{token}}
+
+### Open the running app
+GET {{baseUrl}}/apps/{{name}}
+
+### Stop the server and save its database
+POST {{baseUrl}}/api/apps/{{name}}/stop
+Authorization: Bearer {{token}}

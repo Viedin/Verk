@@ -1,0 +1,19 @@
+<iframe class="dashboard-widget" src="@Source" title="@Title"
+        height="@(Home ? 418 : 274)" sandbox="@Sandbox" referrerpolicy="no-referrer" loading="lazy"></iframe>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Address { get; set; } = "";
+
+    [Parameter]
+    public bool Home { get; set; }
+
+    [Parameter]
+    public bool Interactive { get; set; }
+
+    private Uri Source => new(new Uri(Address), Home ? "/" : "/widget");
+    private string Sandbox => Interactive ? "allow-scripts allow-forms allow-same-origin" : "allow-scripts";
+}

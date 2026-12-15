@@ -1,0 +1,35 @@
+name: verk-dev
+
+services:
+  verk:
+    build:
+      context: ..
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+      Verk__DataPath: /data
+      Verk__MasterKeyPath: /keys/master.key
+      Verk__WorkPath: /tmp/verk-dev/work/runs
+      Verk__TimeZone: ${VERK_TIME_ZONE:-}
+      Verk__DashboardOrigin: https://localhost:8443
+    volumes:
+      # Verk starts each job as a sibling container through the host's Docker.
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Docker mounts a run's workspace by its path on the Docker host, so it must be the same path inside this container.
+      - /tmp/verk-dev/work:/tmp/verk-dev/work
+      - data:/data
+      - keys:/keys
+
+  proxy:
+    image: caddy:2
+    ports:
+      - "127.0.0.1:8443:8443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/certs:ro
+    depends_on:
+      - verk
+
+volumes:
+  data:
+  keys:

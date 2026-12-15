@@ -1,0 +1,19 @@
+@if (NewerRun is { } run)
+{
+    <p class="notice">
+        <a href="runs/@run.Id">@(run.IsFinished ? "Latest run" : "Update in progress")</a>
+        <span>@Message(run)</span>
+    </p>
+}
+
+@code {
+    [Parameter]
+    public Run? NewerRun { get; set; }
+
+    private static string Message(Run run) => run.Status switch
+    {
+        RunStatus.Succeeded => "No new report was published. Showing the previous edition.",
+        RunStatus.Queued or RunStatus.Running => "Showing the last published edition.",
+        _ => "The update failed. Showing the last published edition.",
+    };
+}

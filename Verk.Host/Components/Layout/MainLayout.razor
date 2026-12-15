@@ -1,0 +1,79 @@
+@inherits LayoutComponentBase
+@inject NavigationManager Navigation
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="">
+            <img src="@Assets["verk.svg"]" alt="" width="34" height="34" />
+            Verk
+        </a>
+        <div class="topbar-navigation">
+            <nav aria-label="Main">
+                @foreach (var (href, label, icon) in Sections)
+                {
+                    <a href="@href" aria-current="@(section == href ? "page" : null)">
+                        <DeskIcon Name="@icon" />@label
+                    </a>
+                }
+            </nav>
+            <SectionOutlet SectionName="desk-actions" />
+        </div>
+        <a class="kit-link" href="start" aria-current="@(section == "start" ? "page" : null)">Get started</a>
+        <a href="settings" aria-current="@(InSettings ? "page" : null)"><DeskIcon Name="settings" />Settings</a>
+    </div>
+</header>
+
+@if (InSettings)
+{
+    <HeadContent>
+        <link rel="stylesheet" href="@Assets["settings.css"]" />
+    </HeadContent>
+}
+
+<main id="main" tabindex="-1">
+    @if (InSettings && section != "settings")
+    {
+        <nav class="settings-nav" aria-label="Settings">
+            @foreach (var (href, label) in Settings)
+            {
+                <a href="@href" aria-current="@(section == href ? "page" : null)">@label</a>
+            }
+        </nav>
+    }
+    @Body
+</main>
+
+@code {
+    private static readonly (string Href, string Label, string Icon)[] Sections =
+    [
+        ("", "My desk", "desk"),
+        ("library", "Library", "library"),
+        ("jobs", "Jobs", "clock"),
+        ("runs", "Runs", "runs"),
+    ];
+
+    private static readonly (string Href, string Label)[] Settings =
+    [
+        ("settings", "Overview"),
+        ("credentials", "Credentials"),
+        ("variables", "Variables"),
+        ("tokens", "Access tokens"),
+        ("settings/email", "Email"),
+    ];
+
+    private string section = "";
+    private bool InSettings => Settings.Any(item => item.Href == section);
+
+    protected override void OnInitialized()
+    {
+        var path = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].TrimEnd('/').ToLowerInvariant();
+        section = path.Split('/')[0] switch
+        {
+            "reports" or "apps" => "library",
+            "settings" => path,
+            var other => other,
+        };
+    }
+}

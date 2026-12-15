@@ -1,0 +1,54 @@
+<table class="activity-table work-table">
+    <thead>
+        <tr>
+            @if (ShowJob)
+            {
+                <th scope="col">Name</th>
+            }
+            <th scope="col">Status</th>
+            <th scope="col">Version</th>
+            <th scope="col">@TimeLabel</th>
+            <th scope="col">Duration</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var run in Runs)
+        {
+            var queued = UseUtc ? run.QueuedAt.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") : RunDisplay.Time(run.QueuedAt);
+            <tr>
+                @if (ShowJob)
+                {
+                    <td>
+                        <a class="job-name" href="runs/@run.Id">@run.JobId<span class="visually-hidden">@($" {TimeLabel} {queued}")</span></a>
+                    </td>
+                }
+                <td data-label="Status">
+                    @if (ShowJob)
+                    {
+                        <RunStatusBadge Status="run.Status" />
+                    }
+                    else
+                    {
+                        <a href="runs/@run.Id" aria-label="@($"{run.Status} run, queued {RunDisplay.Time(run.QueuedAt)}")"><RunStatusBadge Status="run.Status" /></a>
+                    }
+                </td>
+                <td data-label="Version" class="muted">@RunDisplay.Version(run)</td>
+                <td data-label="@TimeLabel" class="run-queued">@queued</td>
+                <td data-label="Duration">@RunDisplay.Duration(run.Duration)</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<Run> Runs { get; set; }
+
+    [Parameter]
+    public bool ShowJob { get; set; } = true;
+
+    [Parameter]
+    public bool UseUtc { get; set; }
+
+    private string TimeLabel => UseUtc ? "Queued (UTC)" : "Queued";
+}

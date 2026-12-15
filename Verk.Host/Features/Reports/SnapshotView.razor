@@ -1,0 +1,23 @@
+<section class="snapshot">
+    <header>
+        <h2>@Label</h2>
+        <span>@RunDisplay.Time(Edition.Run.FinishedAt)</span>
+    </header>
+    @if (Edition.Document is { Blocks.Length: 0, Widget: { } widget })
+    {
+        <WidgetView Title="@($"{Label} · {Edition.Document.Title}")" Widget="widget" />
+    }
+    else
+    {
+        <ReportView Document="Edition.Document" />
+    }
+    <footer>
+        <span>@RunDisplay.Version(Edition.Run) · @RunDisplay.Duration(Edition.Run.Duration)</span>
+        <a href="runs/@Edition.Run.Id">View run<span class="visually-hidden">@($" for {Label}")</span> <DeskIcon Name="arrow-right-up" /></a>
+    </footer>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ReportEdition Edition { get; set; } = null!;
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+}

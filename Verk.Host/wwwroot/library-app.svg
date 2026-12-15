@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 154" fill="none">
+    <defs>
+        <clipPath id="window"><rect x="14" y="12" width="228" height="130" rx="12"/></clipPath>
+        <path id="pine" d="M0 0 6-16H3L9-30H6L12-50 18-30H15L21-16H18L24 0Z"/>
+    </defs>
+    <g clip-path="url(#window)">
+        <path fill="#e1d6ff" d="M14 12H242V142H14Z"/>
+        <circle cx="174" cy="57" r="20" fill="#fff5c3"/>
+        <path fill="#b899ed" d="M14 64 47 50 69 60 100 40 127 61 153 67 168 75 224 48 242 52V120H14Z"/>
+        <path fill="#fff0ca" d="M78 54 100 40 127 61 108 54 102 49 103 58 94 51Z"/>
+        <path fill="#8871bf" d="M14 57 70 66 112 78 151 71 181 77 218 63 242 67V120H14Z"/>
+        <path fill="#60528f" d="M14 68 45 74 77 71 137 87 160 91 215 78 242 69V120H14Z"/>
+        <path fill="#a2c9b8" d="M14 88H242V135H14Z"/>
+        <path fill="#fff0ca" d="M114 88H200L155 92 183 94 129 97 155 94 128 92 140 91Z"/>
+        <path fill="#41346a" d="M14 70 55 86 104 95 137 106 174 99 242 71V142H14Z"/>
+        <g fill="#271547">
+            <path d="M14 94Q78 96 137 128L242 90V142H14Z"/>
+            <use href="#pine" x="18" y="122"/><use href="#pine" x="34" y="133"/>
+            <use href="#pine" x="68" y="142"/><use href="#pine" x="192" y="125"/>
+            <use href="#pine" x="212" y="113"/><use href="#pine" x="227" y="119"/>
+        </g>
+        <path d="M52 44q4 0 6 3 2-4 6-4m-24 8q3 0 5 2 2-3 5-3" stroke="#234743" stroke-linecap="round"/>
+        <path fill="#271547" d="M14 12H242V32H14Z"/>
+        <circle cx="27" cy="22" r="2.6" fill="#ff9773"/>
+        <circle cx="36" cy="22" r="2.6" fill="#ffc987"/>
+        <circle cx="45" cy="22" r="2.6" fill="#a2c9b8"/>
+    </g>
+</svg>

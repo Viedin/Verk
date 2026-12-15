@@ -1,0 +1,145 @@
+@page "/jobs"
+@inject JobStore Jobs
+@inject RunStore Runs
+@inject ReportStore Reports
+@inject RunLauncher Launcher
+@inject JobSchedule Schedule
+@inject NavigationManager Navigation
+
+<PageTitle>Jobs · Verk</PageTitle>
+
+<div class="job-list">
+    <PageHeader Title="Jobs">
+        <Actions><a class="button" href="jobs/new"><DeskIcon Name="add" /> New job</a></Actions>
+    </PageHeader>
+
+    @if (problem is not null)
+    {
+        <p class="alert" role="alert">@problem</p>
+    }
+
+    @if (jobs.Count == 0)
+    {
+        <section class="activity-empty">
+            <DeskIcon Name="clock" />
+            <h2>No jobs yet</h2>
+            <p>Create a job to run C# on demand or on a schedule.</p>
+            <a href="start#report-heading">Try the weekly orders example</a>
+        </section>
+    }
+    else
+    {
+        <form method="post" @formname="run-job" @onsubmit="Run">
+            <AntiforgeryToken />
+            <table class="activity-table work-table">
+                <thead>
+                    <tr>
+                        <th scope="col">Job</th>
+                        <th scope="col">Last activity</th>
+                        <th scope="col">Next run@(scheduled ? $" ({Schedule.TimeZone.Id})" : "")</th>
+                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var job in jobs)
+                    {
+                        var blocker = job.Deployed is null ? null : Launcher.RunProblem(job);
+                        <tr>
+                            <td>
+                                <a class="job-name" href="@job.ManageUrl">@job.Id</a>
+                                @if (job.Deployed is { } deployed)
+                                {
+                                    <span class="muted small">v@(deployed.Number)</span>
+                                }
+                                @if (job.Deployed is not null && job.Draft is not null)
+                                {
+                                    <span class="chip chip-accent">Draft</span>
+                                }
+                                @if (blocker is not null)
+                                {
+                                    <div class="job-blocker" id="hint-@job.Id">@blocker</div>
+                                }
+                            </td>
+                            <td data-label="Last activity">
+                                @if (latestRuns.GetValueOrDefault(job.Id) is { } last)
+                                {
+                                    <a class="last-run" href="runs/@last.Id">
+                                        <RunStatusBadge Status="last.Status" />
+                                        <span class="visually-hidden">@($" {job.Id}")</span>
+                                        <span class="muted small">@RunDisplay.Version(last) · @RunDisplay.Time(last.QueuedAt)</span>
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="muted">Never run</span>
+                                }
+                            </td>
+                            <td data-label="Next run">
+                                @if (job.Deployed?.Schedule is not null)
+                                {
+                                    <span title="@job.Deployed.Schedule">@Schedule.DescribeNext(job.Deployed)</span>
+                                    <span class="schedule-zone">@Schedule.TimeZone.Id</span>
+                                }
+                                else
+                                {
+                                    <span class="muted">@(job.Deployed is null ? "Not deployed" : "Manual")</span>
+                                }
+                            </td>
+                            <td class="actions">
+                                @if (reports.Contains(job.Id))
+                                {
+                                    <a href="reports/@Uri.EscapeDataString(job.Id)">Open report<span class="visually-hidden">@($" for {job.Id}")</span></a>
+                                }
+                                @if (job.Deployed is null)
+                                {
+                                    <a class="button button-secondary" href="@job.ManageUrl">Review draft<span class="visually-hidden">@($" for {job.Id}")</span></a>
+                                }
+                                else if (blocker is not null)
+                                {
+                                    <a class="button button-secondary" href="settings" aria-describedby="hint-@job.Id">Fix settings<span class="visually-hidden">@($" for {job.Id}")</span></a>
+                                }
+                                else
+                                {
+                                    <button class="button-secondary" name="@nameof(JobId)" value="@job.Id">
+                                        Run now<span class="visually-hidden">@($" {job.Id}")</span>
+                                    </button>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </form>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<JobSummary> jobs = [];
+    private IReadOnlySet<string> reports = new HashSet<string>();
+    private IReadOnlyDictionary<string, Run> latestRuns = new Dictionary<string, Run>();
+    private bool scheduled;
+    private string? problem;
+
+    [SupplyParameterFromForm(FormName = "run-job")]
+    public string? JobId { get; set; }
+
+    protected override void OnInitialized()
+    {
+        jobs = Jobs.List().Where(job => !job.IsApp && !job.Current.IsWidget).ToList();
+        if (jobs.Count == 0)
+        {
+            return;
+        }
+        scheduled = jobs.Any(job => job.Deployed?.Schedule is not null);
+        reports = Reports.JobIds();
+        latestRuns = Runs.LatestPerJob();
+    }
+
+    private void Run()
+    {
+        if (Launcher.TryRun(JobId ?? "", out var run, out problem))
+        {
+            Navigation.NavigateTo($"runs/{run.Id}");
+        }
+    }
+}

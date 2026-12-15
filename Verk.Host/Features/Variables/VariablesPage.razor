@@ -1,0 +1,135 @@
+@page "/variables"
+@inject VariableStore Variables
+@inject JobStore Jobs
+@inject NavigationManager Navigation
+
+<PageTitle>Variables · Verk</PageTitle>
+
+<PageHeader Title="Variables">
+    Apps and jobs read plain text values with <code>job.Variable("name")</code>. Changes take effect on the next start or run. Store secrets in <a href="credentials">Credentials</a>.
+</PageHeader>
+
+<EditForm Model="Input" FormName="save-variable" OnValidSubmit="Save" class="card setting-form">
+    <DataAnnotationsValidator />
+    <div class="field">
+        <label for="variable-name">Name</label>
+        <InputText id="variable-name" @bind-Value="Input!.Name" autocomplete="off" placeholder="github.repository" spellcheck="false" />
+    </div>
+    <div class="field field-wide">
+        <label for="variable-value">Value</label>
+        <InputText id="variable-value" @bind-Value="Input!.Value" autocomplete="off" placeholder="dotnet/runtime" spellcheck="false" />
+    </div>
+    <div class="form-actions">
+        <button type="submit">Save variable</button>
+        @if (Prefill is not null)
+        {
+            <a href="variables">Cancel</a>
+        }
+    </div>
+    <ValidationSummary />
+</EditForm>
+
+@if (rows.Count == 0)
+{
+    <p class="empty">No variables yet.</p>
+}
+else
+{
+    <form method="post" @formname="remove-variable" @onsubmit="Remove">
+        <AntiforgeryToken />
+        <table class="activity-table">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Value</th>
+                    <th scope="col">Used by</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var row in rows)
+                {
+                    <tr @key="row.Name">
+                        <td><strong>@row.Name</strong></td>
+                        <td data-label="Value">
+                            @if (row.Value is null)
+                            {
+                                <span class="chip chip-danger">Not set</span>
+                            }
+                            else
+                            {
+                                <code>@row.Value</code>
+                            }
+                        </td>
+                        <td data-label="Used by">
+                            @if (row.UsedBy.Count == 0)
+                            {
+                                <span class="muted">Unused</span>
+                            }
+                            @foreach (var job in row.UsedBy)
+                            {
+                                <a class="used-by" href="@job.ManageUrl">@job.Id</a>
+                            }
+                        </td>
+                        <td class="actions">
+                            <a href="variables?name=@Uri.EscapeDataString(row.Name)">@(row.Value is null ? "Set" : "Edit")<span class="visually-hidden">@($" {row.Name}")</span></a>
+                            @if (row.Value is not null)
+                            {
+                                <button class="button-secondary button-danger-text" name="@nameof(RemoveKey)" value="@row.Name">Remove<span class="visually-hidden">@($" {row.Name}")</span></button>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </form>
+}
+
+@code {
+    private IReadOnlyList<VariableRow> rows = [];
+
+    [SupplyParameterFromForm(FormName = "save-variable")]
+    private SettingInput? Input { get; set; }
+
+    [SupplyParameterFromForm(FormName = "remove-variable")]
+    private string? RemoveKey { get; set; }
+
+    [SupplyParameterFromQuery(Name = "name")]
+    private string? Prefill { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new SettingInput { Name = Prefill ?? "", Value = Prefill is null ? "" : Variables.Find(Prefill) ?? "" };
+
+        var stored = Variables.List();
+        var jobs = Jobs.List();
+
+        rows = stored.Keys
+            .Concat(jobs.SelectMany(job => job.Variables))
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .Select(name => new VariableRow(
+                name,
+                stored.GetValueOrDefault(name),
+                jobs.Where(job => job.Variables.Contains(name)).ToList()))
+            .ToList();
+    }
+
+    private void Save()
+    {
+        Variables.Set(Input!.Name, Input.Value);
+        Navigation.NavigateTo("variables");
+    }
+
+    private void Remove()
+    {
+        if (RemoveKey is not null)
+        {
+            Variables.Remove(RemoveKey);
+        }
+
+        Navigation.NavigateTo("variables");
+    }
+
+    private sealed record VariableRow(string Name, string? Value, IReadOnlyList<JobSummary> UsedBy);
+}

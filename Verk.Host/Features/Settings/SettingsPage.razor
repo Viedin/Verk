@@ -1,0 +1,141 @@
+@page "/settings"
+@inject JobStore Jobs
+@inject EmailSettingsStore Email
+@inject CredentialStore Credentials
+@inject VariableStore Variables
+@inject TokenStore Tokens
+@inject JobSchedule Schedule
+@inject IOptions<VerkOptions> Options
+@inject NavigationManager Navigation
+
+<PageTitle>Settings · Verk</PageTitle>
+<PageHeader Title="Settings">
+    <Actions>
+        <a class="setup-link" href="start#apps"><DeskIcon Name="terminal" /> Set up the CLI or MCP</a>
+    </Actions>
+</PageHeader>
+
+<div class="settings-overview">
+    <section aria-labelledby="inputs-heading">
+        <h2 id="inputs-heading">Apps and jobs</h2>
+        <div class="settings-links card">
+            <a href="credentials">
+                <svg class="setting-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="4" y="10" width="16" height="12" rx="3" />
+                    <path d="M7 10V7a5 5 0 1 1 10 0v3M12 15v2" />
+                </svg>
+                <span><strong>Credentials</strong><small>Encrypted keys and passwords</small></span>
+                <span class="setting-count">
+                    @credentialCount saved
+                    @if (missingCredentials.Length > 0)
+                    {
+                        <strong>@missingCredentials.Length missing</strong>
+                    }
+                </span>
+            </a>
+            <a href="variables">
+                <svg class="setting-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 3H7a2 2 0 0 0-2 2v4a3 3 0 0 1-3 3 3 3 0 0 1 3 3v4a2 2 0 0 0 2 2h1m8-18h1a2 2 0 0 1 2 2v4a3 3 0 0 0 3 3 3 3 0 0 0-3 3v4a2 2 0 0 1-2 2h-1M10 10l4 4m0-4-4 4" />
+                </svg>
+                <span><strong>Variables</strong><small>Plain text configuration</small></span>
+                <span class="setting-count">
+                    @variableCount saved
+                    @if (missingVariables.Length > 0)
+                    {
+                        <strong>@missingVariables.Length missing</strong>
+                    }
+                </span>
+            </a>
+        </div>
+    </section>
+    <section aria-labelledby="connections-heading">
+        <h2 id="connections-heading">Connections</h2>
+        <div class="settings-links card">
+            <a href="tokens">
+                <svg class="setting-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M10 14a6 6 0 1 1-1.6-2.8L17 2.6h4v4l-2 2h-3v3h-3L10 14Z" />
+                    <circle cx="6" cy="17" r="1" />
+                </svg>
+                <span><strong>Access tokens</strong><small>CLI, API and MCP access</small></span>
+                <span class="setting-count">@tokenCount active</span>
+            </a>
+            <a href="settings/email" id="email-heading">
+                <svg class="setting-icon" viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="2" y="4" width="20" height="16" rx="3" />
+                    <path d="m3 6 9 7 9-7" />
+                </svg>
+                <span><strong>Email</strong><small>SMTP server and sender</small></span>
+                <span class="setting-count">
+                    @if (emailConfigured)
+                    {
+                        <span>Set up</span>
+                    }
+                    else if (emailRequired)
+                    {
+                        <strong>Setup required</strong>
+                    }
+                    else
+                    {
+                        <span>Not set up</span>
+                    }
+                </span>
+            </a>
+        </div>
+    </section>
+</div>
+
+@if (missingCredentials.Length + missingVariables.Length > 0 || emailRequired)
+{
+    <section class="missing-settings" aria-labelledby="missing-heading">
+        <h2 id="missing-heading"><DeskIcon Name="alert" /> Missing settings</h2>
+        @foreach (var key in missingCredentials)
+        {
+            <a href="credentials?name=@Uri.EscapeDataString(key)">Set credential <code>@key</code></a>
+        }
+        @foreach (var key in missingVariables)
+        {
+            <a href="variables?name=@Uri.EscapeDataString(key)">Set variable <code>@key</code></a>
+        }
+        @if (emailRequired)
+        {
+            <a href="settings/email">Set up outgoing email</a>
+        }
+    </section>
+}
+
+<section class="host-info" aria-labelledby="host-heading">
+    <div class="card-heading">
+        <h2 id="host-heading">This host</h2>
+        <span class="muted">@Navigation.BaseUri.TrimEnd('/')</span>
+    </div>
+    <dl class="card">
+        <div><dt>Schedule time zone</dt><dd>@Schedule.TimeZone.Id</dd></div>
+        <div><dt>Run timeout</dt><dd>@Options.Value.RunTimeout</dd></div>
+        <div><dt>CPUs per worker</dt><dd>@Options.Value.WorkerCpus</dd></div>
+        <div><dt>Memory per worker</dt><dd>@Options.Value.WorkerMemory</dd></div>
+    </dl>
+</section>
+
+@code {
+    private int credentialCount;
+    private int variableCount;
+    private int tokenCount;
+    private string[] missingCredentials = [];
+    private string[] missingVariables = [];
+    private bool emailConfigured;
+    private bool emailRequired;
+
+    protected override void OnInitialized()
+    {
+        var jobs = Jobs.List();
+        var credentials = Credentials.List();
+        var variables = Variables.List();
+        credentialCount = credentials.Count;
+        variableCount = variables.Count;
+        missingCredentials = jobs.SelectMany(job => job.Credentials).Except(credentials.Keys).Order().ToArray();
+        missingVariables = jobs.SelectMany(job => job.Variables).Except(variables.Keys).Order().ToArray();
+        tokenCount = Tokens.List().Count;
+        emailConfigured = Email.IsSet();
+        emailRequired = !emailConfigured && jobs.Any(job => job.UsesEmail);
+    }
+}

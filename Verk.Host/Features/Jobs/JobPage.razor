@@ -1,0 +1,362 @@
+@page "/jobs/{Id}"
+@page "/jobs/{Id}/manage"
+@page "/apps/{Id}/manage"
+@using Verk.Api
+@inject AppManager Apps
+@inject JobStore Jobs
+@inject RunStore Runs
+@inject ReportStore Reports
+@inject DashboardStore Dashboard
+@inject RunLauncher Launcher
+@inject JobSchedule Schedule
+@inject NavigationManager Navigation
+
+@if (job is null)
+{
+    <PageTitle>Job or app not found · Verk</PageTitle>
+    <PageHeader Title="Job or app not found">
+        There is no job or app named <code>@Id</code>. Check <a href="jobs">Jobs</a> or the <a href="library">Library</a>.
+    </PageHeader>
+}
+else
+{
+    <PageTitle>@job.Id · Verk</PageTitle>
+
+    <PageHeader Title="@job.Id">
+        <Badges>
+            <VersionTags Job="job" />
+            @if (app is not null)
+            {
+                <span class="status status-@app.Status.ToLowerInvariant()">@app.Status</span>
+            }
+        </Badges>
+        <Actions>
+            @if (job.Deployed is { IsApp: true } or { IsWidget: true })
+            {
+                <PinButton JobId="@Id" Pinned="Dashboard.Pins(Context).Contains(Id)" />
+            }
+            @if (app is not null)
+            {
+                <div class="form-actions">
+                    @if (app.Status == "Running")
+                    {
+                        <a class="button" href="apps/@Uri.EscapeDataString(Id)">Open app</a>
+                    }
+                    @if (app.Status is "Running" or "Starting")
+                    {
+                        <form method="post" @formname="stop-app" @onsubmit="StopAppAsync">
+                            <AntiforgeryToken />
+                            <button class="button-secondary">Stop app</button>
+                        </form>
+                    }
+                    else
+                    {
+                        <form method="post" @formname="start-app" @onsubmit="StartAppAsync">
+                            <AntiforgeryToken />
+                            <button>Start app</button>
+                        </form>
+                    }
+                </div>
+            }
+            else if (job.Deployed is not null)
+            {
+                var runProblem = Launcher.RunProblem(job);
+                <div class="form-actions">
+                    @if (Reports.Exists(Id))
+                    {
+                        <a class="button button-secondary" href="reports/@Uri.EscapeDataString(Id)">Open report</a>
+                    }
+                    <form method="post" @formname="run-job" @onsubmit="Run">
+                        <AntiforgeryToken />
+                        <button disabled="@(runProblem is not null)" aria-describedby="@(runProblem is null ? null : "run-hint")">Run now</button>
+                    </form>
+                </div>
+                @if (runProblem is not null)
+                {
+                    <span id="run-hint" class="hint">@runProblem</span>
+                }
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (problem is not null)
+    {
+        <p class="alert" role="alert">@problem</p>
+    }
+
+    @if (app?.Error is { } error && error != problem)
+    {
+        <p class="alert" role="alert">@error</p>
+    }
+
+    @if (app?.Status == "Starting")
+    {
+        <p class="notice">The server is starting. <a href="@job.ManageUrl">Refresh status</a></p>
+    }
+
+    @if (job.Draft is { } draft)
+    {
+        var draftProblem = Launcher.ProblemWith(draft);
+        var lastTest = runs.FirstOrDefault(run => run.VersionId == draft.Id && run.IsTest);
+        var passed = Runs.PassedTest(draft.Id);
+
+        <section class="card stack" aria-labelledby="draft-heading">
+            <div class="card-heading">
+                <h2 id="draft-heading">Draft v@(draft.Number)</h2>
+                <span class="muted">Uploaded @RunDisplay.Time(draft.UploadedAt)</span>
+            </div>
+
+            <ol class="steps" aria-label="Draft progress">
+                <li class="step-done">Upload</li>
+                <li class="@TestStepClass(lastTest, passed)" aria-current="@(passed ? null : "step")">
+                    Test
+                    @if (lastTest is not null)
+                    {
+                        <a href="runs/@lastTest.Id"><RunStatusBadge Status="lastTest.Status" /></a>
+                    }
+                </li>
+                <li aria-current="@(passed ? "step" : null)">Deploy</li>
+            </ol>
+
+            <KeyUsage Version="draft" />
+
+            @if (draft.IsWidget)
+            {
+                <p class="muted">Test both files together to preview the snapshot. After deployment, choose <strong>Run now</strong> to publish it immediately.</p>
+            }
+            @if (draft.IsApp)
+            {
+                <p class="muted">A test starts a temporary server, checks <code>/</code> and shuts it down. The test leaves the app's saved data intact.</p>
+            }
+            else if (draft.Schedule is not null)
+            {
+                <p class="muted">Once deployed, it runs on the schedule <code>@draft.Schedule</code> (@Schedule.TimeZone.Id time).</p>
+            }
+
+            @if (draftProblem is not null)
+            {
+                <p class="hint" id="test-hint">@draftProblem</p>
+            }
+
+            <div class="form-actions">
+                <form method="post" @formname="test-draft" @onsubmit="Test">
+                    <AntiforgeryToken />
+                    <button disabled="@(draftProblem is not null)" aria-describedby="@(draftProblem is null ? null : "test-hint")">Test run</button>
+                </form>
+                <form method="post" @formname="deploy-draft" @onsubmit="DeployAsync">
+                    <AntiforgeryToken />
+                    <input type="hidden" name="@nameof(DeployVersionId)" value="@draft.Id" />
+                    <button class="button-success" disabled="@(!passed)" aria-describedby="deploy-hint">Deploy v@(draft.Number)</button>
+                </form>
+                <span id="deploy-hint" class="hint">
+                    @(!passed ? "Deploy unlocks after a test run of this draft succeeds."
+                        : draft.IsApp ? "Deploying starts the web app with this version."
+                        : "Deploying makes this the version Run now uses.")
+                </span>
+            </div>
+
+            <VersionCode Version="draft" />
+        </section>
+    }
+
+    @if (job.Deployed is { } deployed)
+    {
+        <section class="card stack" aria-labelledby="deployed-heading">
+            <div class="card-heading">
+                <h2 id="deployed-heading">Deployed v@(deployed.Number)</h2>
+                <span class="muted">Deployed @RunDisplay.Time(deployed.DeployedAt)</span>
+            </div>
+            @if (deployed.IsApp)
+            {
+                var serverRun = runs.FirstOrDefault(run => run.VersionId == deployed.Id && run.Trigger == RunTrigger.App);
+                if (serverRun is not null)
+                {
+                    <a href="runs/@serverRun.Id">View server log</a>
+                }
+            }
+            else
+            {
+                <dl class="facts">
+                    <dt>Schedule</dt>
+                    <dd>
+                        @if (deployed.Schedule is null)
+                        {
+                            <span>None. It runs only with Run now.</span>
+                        }
+                        else
+                        {
+                            <code>@deployed.Schedule</code> <span class="muted">(@Schedule.TimeZone.Id time)</span>
+                        }
+                    </dd>
+                    @if (deployed.Schedule is not null)
+                    {
+                        <dt>Next run</dt>
+                        <dd>@Schedule.DescribeNext(deployed)</dd>
+                    }
+                </dl>
+            }
+            <KeyUsage Version="deployed" />
+            <VersionCode Version="deployed" />
+        </section>
+    }
+
+    @if (job.Deployed is { IsApp: false })
+    {
+        <section class="card stack" aria-labelledby="state-heading">
+            <div class="card-heading">
+                <h2 id="state-heading">State</h2>
+                @if (state is not null)
+                {
+                    <span class="muted">Saved @RunDisplay.Time(state.SavedAt) by <a href="runs/@state.RunId">the run that set it</a></span>
+                }
+            </div>
+            @if (state is null)
+            {
+                <p class="empty">No state yet. A job keeps data for its next run with <code>job.SetStateAsync(value)</code>.</p>
+            }
+            else
+            {
+                <ResultView Json="@state.Value" />
+                <form method="post" @formname="clear-state" @onsubmit="ClearState" class="form-actions">
+                    <AntiforgeryToken />
+                    <button aria-describedby="clear-state-hint">Clear state</button>
+                    <span id="clear-state-hint" class="hint">The next run starts without JSON state.</span>
+                </form>
+            }
+        </section>
+    }
+
+    @if (job.Latest.IsApp || app is not null)
+    {
+        <section class="card stack" aria-labelledby="database-heading">
+            <h2 id="database-heading">App database</h2>
+            <p class="muted">Use <code>job.DatabasePath</code> in <code>Run.cs</code> for a private SQLite database up to 32 MB. Verk keeps it between launches.</p>
+        </section>
+        <p>To update the app's code or pages, use the <a href="start#apps">CLI or MCP</a>.</p>
+    }
+
+    <h2 id="runs">Runs</h2>
+    @if (runs.Count == 0)
+    {
+        <p class="empty">No runs yet.</p>
+    }
+    else
+    {
+        <RunTable Runs="runs" ShowJob="false" />
+    }
+
+    <section class="card card-danger stack" aria-labelledby="delete-heading">
+        <h2 id="delete-heading">Delete @job.Current.Kind.ToLowerInvariant()</h2>
+        <form method="post" @formname="delete-job" @onsubmit="DeleteAsync" class="form-actions">
+            <AntiforgeryToken />
+            <label class="checkbox">
+                <input type="checkbox" name="@nameof(ConfirmDelete)" value="true" required />
+                <span>Delete every version of <strong>@job.Id</strong>, its state, pins on My desk and any app database. Past runs and their outputs stay.</span>
+            </label>
+            <button class="button-danger">Delete @job.Current.Kind.ToLowerInvariant()</button>
+        </form>
+    </section>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext Context { get; set; } = null!;
+
+    private JobSummary? job;
+    private JobState? state;
+    private AppInfo? app;
+    private IReadOnlyList<Run> runs = [];
+    private string? problem;
+
+    [Parameter]
+    public required string Id { get; set; }
+
+    [SupplyParameterFromForm(FormName = "deploy-draft")]
+    private string? DeployVersionId { get; set; }
+
+    [SupplyParameterFromForm(FormName = "delete-job")]
+    private bool ConfirmDelete { get; set; }
+
+    protected override void OnInitialized() => Load();
+
+    private void Load()
+    {
+        job = Jobs.Find(Id);
+        app = job?.Deployed is { IsApp: true } ? Apps.Describe(Id) : null;
+        state = job?.Deployed is { IsApp: false } ? Jobs.FindState(Id) : null;
+        runs = Runs.ListForJob(Id, 20);
+    }
+
+    private void Run()
+    {
+        if (Launcher.TryRun(Id, out var run, out problem))
+        {
+            Navigation.NavigateTo($"runs/{run.Id}");
+        }
+    }
+
+    private void Test()
+    {
+        if (Launcher.TryTest(job?.Draft, out var run, out problem))
+        {
+            Navigation.NavigateTo($"runs/{run.Id}");
+        }
+    }
+
+    private Task StartAppAsync() => ChangeAsync(() => Apps.StartAsync(Id));
+
+    private Task StopAppAsync() => ChangeAsync(() => Apps.StopAsync(Id));
+
+    private async Task DeployAsync()
+    {
+        if (job?.Draft is not { } draft || DeployVersionId != draft.Id)
+        {
+            problem = "Only a draft with a successful test run can be deployed.";
+            return;
+        }
+
+        await ChangeAsync(() => Apps.DeployAsync(Id, draft.Id), JobSummary.ManagePath(Id, draft.IsApp));
+    }
+
+    private void ClearState()
+    {
+        if (!Jobs.TryClearState(Id))
+        {
+            problem = "A run is still using this state. Wait for it to finish, then clear the state again.";
+            return;
+        }
+        Navigation.NavigateTo(JobSummary.ManagePath(Id, isApp: false));
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!ConfirmDelete)
+        {
+            problem = "Tick the box to confirm.";
+            return;
+        }
+
+        await ChangeAsync(() => Apps.DeleteAsync(Id), job?.Current is { IsApp: true } or { IsWidget: true } ? "library" : "jobs");
+    }
+
+    private async Task ChangeAsync(Func<Task> action, string? redirect = null)
+    {
+        try
+        {
+            await action();
+            Navigation.NavigateTo(redirect ?? job!.ManageUrl);
+        }
+        catch (ApiProblem exception)
+        {
+            problem = exception.Explanation;
+            Load();
+        }
+    }
+
+    private static string TestStepClass(Run? lastTest, bool passed) => (lastTest, passed) switch
+    {
+        (_, true) => "step-done",
+        ({ Status: RunStatus.Failed or RunStatus.TimedOut or RunStatus.Interrupted or RunStatus.CleanupFailed }, _) => "step-failed",
+        _ => "",
+    };
+}

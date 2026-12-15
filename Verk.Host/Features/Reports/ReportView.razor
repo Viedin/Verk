@@ -1,0 +1,131 @@
+@using Verk.Client
+
+<div class="report-view">
+    @for (var index = 0; index < Document.Blocks.Length; index++)
+    {
+        var block = Document.Blocks[index];
+        @if (block.Kind == "metric")
+        {
+            var first = index;
+            while (index + 1 < Document.Blocks.Length && Document.Blocks[index + 1].Kind == "metric")
+            {
+                index++;
+            }
+            <dl class="report-metrics">
+                @foreach (var metric in Document.Blocks[first..(index + 1)])
+                {
+                    <div>
+                        <dt>@metric.Title</dt>
+                        <dd>@metric.Text</dd>
+                        @if (metric.Detail is not null)
+                        {
+                            <dd class="muted small">@metric.Detail</dd>
+                        }
+                    </div>
+                }
+            </dl>
+        }
+        else if (block.Kind == "markdown")
+        {
+            <div class="report-prose">@ReportMarkdown.Render(block.Text!)</div>
+        }
+        else
+        {
+            <div class="report-section">
+                @if (block.Title is not null)
+                {
+                    <h2>@block.Title</h2>
+                }
+                @switch (block.Kind)
+                {
+                    case "list" when block.Items is { Length: > 0 } items:
+                        <ol class="report-items">
+                            @foreach (var item in items)
+                            {
+                                <li>
+                                    <div class="report-entry">
+                                        <div>
+                                            <strong>
+                                                @if (ReportMarkdown.WebLink(item.Url) is { } url)
+                                                {
+                                                    <a href="@url" target="_blank" rel="noopener noreferrer">@item.Title <span aria-hidden="true">↗</span></a>
+                                                }
+                                                else
+                                                {
+                                                    @item.Title
+                                                }
+                                            </strong>
+                                            @if (item.Badge is not null)
+                                            {
+                                                <span class="chip chip-accent">@item.Badge</span>
+                                            }
+                                            @if (item.Description is not null)
+                                            {
+                                                <div class="muted">@item.Description</div>
+                                            }
+                                        </div>
+                                        @if (item.Value is not null)
+                                        {
+                                            <span class="report-value">@item.Value</span>
+                                        }
+                                        @if (ReportMarkdown.WebLink(item.Link) is { } link)
+                                        {
+                                            <a href="@link" target="_blank" rel="noopener noreferrer">@(item.LinkLabel ?? "Open")<span class="visually-hidden">@($" {item.Title}")</span> <span aria-hidden="true">↗</span></a>
+                                        }
+                                    </div>
+                                </li>
+                            }
+                        </ol>
+                        break;
+                    case "table" when block.Rows is { Length: > 0 } rows:
+                        var columns = rows.SelectMany(row => row.Keys).Distinct().ToArray();
+                        <div class="report-scroll">
+                            <table>
+                                <thead>
+                                    <tr>
+                                        @foreach (var key in columns)
+                                        {
+                                            <th scope="col">@key</th>
+                                        }
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in rows)
+                                    {
+                                        <tr>
+                                            @foreach (var key in columns)
+                                            {
+                                                var value = row.GetValueOrDefault(key);
+                                                <td>
+                                                    @if (ReportMarkdown.WebLink(value) is { } href)
+                                                    {
+                                                        <a href="@href" target="_blank" rel="noopener noreferrer">@value</a>
+                                                    }
+                                                    else
+                                                    {
+                                                        @value
+                                                    }
+                                                </td>
+                                            }
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                        break;
+                    case "chart" when block.Points is { Length: > 0 } points:
+                        <ReportChart Points="@points" Title="@(block.Title!)" />
+                        break;
+                    default:
+                        <p class="empty">No data for this run.</p>
+                        break;
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public ReportDocument Document { get; set; } = null!;
+}

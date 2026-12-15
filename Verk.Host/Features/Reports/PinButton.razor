@@ -1,0 +1,62 @@
+@inject DashboardStore Dashboard
+@inject NavigationManager Navigation
+
+<EditForm Model="Input" FormName="@($"pin-{JobId}")" OnSubmit="Save">
+    <button class="button-secondary pin-button" type="submit" name="Input.Pin" value="@(Pinned ? "false" : "true")"
+            title="@(IconOnly ? Label : null)" data-pinned="@(Pinned ? "true" : null)">
+        @if (IconOnly)
+        {
+            <DeskIcon Name="@(Pinned ? "pinned" : "pin")" />
+            <span class="visually-hidden">@Label @JobId</span>
+        }
+        else if (ChildContent is not null)
+        {
+            <span class="visually-hidden">Add </span>@ChildContent
+        }
+        else
+        {
+            @Label<span class="visually-hidden">@($" {JobId}")</span>
+        }
+    </button>
+</EditForm>
+
+@code {
+    [CascadingParameter]
+    private HttpContext Context { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public string JobId { get; set; } = "";
+
+    [Parameter]
+    public bool Pinned { get; set; }
+
+    [Parameter]
+    public bool IconOnly { get; set; }
+
+    [Parameter]
+    public string ReturnTo { get; set; } = "./";
+
+    private string Label => Pinned ? "Unpin from My desk" : "Pin to My desk";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [SupplyParameterFromForm]
+    private PinInput? Input { get; set; }
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private void Save()
+    {
+        if (Input?.Pin is { } pin)
+        {
+            Dashboard.SetPinned(Context, JobId, pin);
+        }
+        Navigation.NavigateTo(ReturnTo);
+    }
+
+    private sealed class PinInput
+    {
+        public bool? Pin { get; set; }
+    }
+}

@@ -1,0 +1,194 @@
+@page "/"
+@using System.Text.Json
+@using Verk.Client
+@inject DashboardStore Dashboard
+@inject ReportStore Reports
+@inject AppManager Apps
+@inject IOptions<VerkOptions> Options
+@inject NavigationManager Navigation
+
+<PageTitle>My desk · Verk</PageTitle>
+<HeadContent>
+    <link rel="stylesheet" href="@Assets["dashboard.css"]" />
+    <script defer src="@Assets["dashboard.js"]"></script>
+    <script defer src="@Assets["report-links.js"]"></script>
+</HeadContent>
+
+<SectionContent SectionName="desk-actions">
+    <div class="desk-actions">
+        @if (Arranging)
+        {
+            <a class="button button-secondary" href="./">Done</a>
+        }
+        else
+        {
+            @if (pins.Length > 0)
+            {
+                <a class="button button-secondary desk-arrange" href="./?arrange=true">
+                    <DeskIcon Name="layout-grid" />Edit<span class="visually-hidden"> My desk</span>
+                </a>
+            }
+            <DashboardPicker Choices="choices" Publications="publications" Widgets="widgets" HasPins="@(pins.Length > 0)" />
+        }
+    </div>
+</SectionContent>
+
+<div class="desk @(Arranging ? "arranging" : null)">
+    <PageHeader Title="My desk">
+        <Actions>
+            @if (!Arranging && pins.Length > 0)
+            {
+                <EditForm Model="Changes" FormName="save-layout" OnSubmit="Save" class="desk-save">
+                    <input type="hidden" name="Changes.Layout" value="@JsonSerializer.Serialize(layout)" />
+                    <button class="button-secondary desk-fit" type="button" title="Close gaps and arrange automatically">
+                        <DeskIcon Name="layout-grid" />Auto-fit
+                    </button>
+                    <button class="button-secondary desk-cancel" type="button">Cancel</button>
+                    <button type="submit"><DeskIcon Name="check" />Save</button>
+                </EditForm>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (error is not null)
+    {
+        <p class="alert" role="alert">@error</p>
+    }
+
+    <p id="desk-help">
+        <span class="desk-grid-help">Drag to a grid cell, or select Move and click an empty cell. Use arrow keys for fine adjustments.</span>
+        <span class="desk-stack-help">Drag the Move handle to swap widgets. Drag the bottom-right corner to resize.</span>
+    </p>
+    <span role="status" class="visually-hidden"></span>
+
+    @if (pins.Length == 0)
+    {
+        <div class="desk-empty">
+            <img src="@Assets["desk.svg"]" width="224" height="128" alt="" />
+            <h2>Make this desk yours</h2>
+            @if (choices.Length > 0)
+            {
+                <p>Choose <strong>Add</strong> or pin an app or widget from the <a href="library">Library</a>.</p>
+            }
+            else
+            {
+                <p>Deploy an app or widget, then pin it from the <a href="library">Library</a>.</p>
+                <div class="form-actions">
+                    <a class="button" href="start#apps"><DeskIcon Name="window" />Build an app</a>
+                    <a class="button button-secondary" href="start#widget-heading"><DeskIcon Name="file-chart" />Create a widget</a>
+                </div>
+            }
+        </div>
+    }
+
+    @if (Arranging && Move is not null)
+    {
+        <EditForm Model="Input" FormName="swap-pins" id="swap-pins" OnSubmit="Swap">
+            <input type="hidden" name="Input.First" value="@Move" />
+        </EditForm>
+    }
+
+    @if (pins.Length > 0)
+    {
+        <div class="dashboard-grid" data-max-row="@DashboardTile.MaxRow">
+            @foreach (var tile in layout)
+            {
+                var id = tile.JobId;
+                if (!pins.Contains(id))
+                {
+                    continue;
+                }
+                var app = apps.Contains(id) ? Apps.Describe(id) : null;
+                var publication = publications.GetValueOrDefault(id);
+                var document = publication?.Report is { } report ? previews.GetValueOrDefault(report.Run.Id) : null;
+                <DeskTile @key="id" Tile="tile" App="app" Publication="publication" Document="document"
+                          CanEmbed="canEmbedApps" Home="@(!appWidgets.Contains(id))" Arranging="Arranging" Move="@Move" />
+            }
+        </div>
+        <p class="desk-cleared" hidden>All widgets will be unpinned when you save.</p>
+    }
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext Context { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "arrange")]
+    private bool Arranging { get; set; }
+
+    [SupplyParameterFromQuery(Name = "move")]
+    private string? Move { get; set; }
+
+    [SupplyParameterFromForm(FormName = "swap-pins")]
+    private SwapInput? Input { get; set; }
+
+    [SupplyParameterFromForm(FormName = "save-layout")]
+    private LayoutInput? Changes { get; set; }
+
+    private DashboardTile[] layout = [];
+    private bool canEmbedApps;
+    private string[] choices = [];
+    private string? error;
+    private string[] apps = [];
+    private IReadOnlySet<string> widgets = new HashSet<string>();
+    private string[] pins = [];
+    private IReadOnlySet<string> appWidgets = new HashSet<string>();
+    private IReadOnlyDictionary<string, PublicationStatus> publications = null!;
+    private IReadOnlyDictionary<string, ReportDocument> previews = new Dictionary<string, ReportDocument>();
+
+    protected override void OnInitialized()
+    {
+        canEmbedApps = Options.Value.CanEmbedApps(Navigation.BaseUri);
+        Input ??= new();
+        Changes ??= new();
+        apps = Dashboard.DeployedApps();
+        widgets = Dashboard.DeployedWidgets().ToHashSet();
+        publications = Reports.WidgetStatuses();
+        layout = Dashboard.Layout(Context);
+        pins = layout.Select(tile => tile.JobId).Where(id => widgets.Contains(id) || apps.Contains(id)).ToArray();
+        choices = apps.Concat(widgets.Order()).Except(pins).ToArray();
+        appWidgets = Dashboard.AppWidgets(pins.Intersect(apps).ToArray());
+        previews = Reports.Previews(pins.Select(id => publications.GetValueOrDefault(id)?.Report?.Run.Id).OfType<string>().ToArray());
+    }
+
+    private void Swap()
+    {
+        if (Input is { First: { } first, Second: { } second })
+        {
+            Dashboard.Swap(Context, first, second);
+        }
+        Navigation.NavigateTo("./");
+    }
+
+    private void Save()
+    {
+        DashboardTile[]? updated;
+        try
+        {
+            updated = JsonSerializer.Deserialize<DashboardTile[]>(Changes?.Layout ?? "null");
+        }
+        catch (JsonException)
+        {
+            updated = null;
+        }
+
+        if (updated is null || !Dashboard.SaveLayout(Context, updated))
+        {
+            error = "Couldn’t save the layout. Reload My desk and try arranging your widgets again.";
+            return;
+        }
+
+        Navigation.NavigateTo("./");
+    }
+
+    private sealed class LayoutInput
+    {
+        public string? Layout { get; set; }
+    }
+
+    private sealed class SwapInput
+    {
+        public string? First { get; set; }
+        public string? Second { get; set; }
+    }
+}

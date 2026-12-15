@@ -1,0 +1,154 @@
+@page "/reports/{Id}"
+@inject ReportStore Reports
+@inject DashboardStore Dashboard
+@inject RunStore Runs
+@inject RunLauncher Launcher
+@inject NavigationManager Navigation
+
+@if (edition is null || latest is null)
+{
+    <PageTitle>Report unavailable · Verk</PageTitle>
+    <PageHeader Title="Report unavailable">
+        @if (latest is null)
+        {
+            <span>No report has been published for <a href="@JobSummary.ManagePath(Id, isApp: false)">@Id</a>. Run a deployed job that calls <code>PublishAsync()</code>.</span>
+        }
+        else
+        {
+            <span>This edition is unavailable. <a href="@ReportUrl">Open the latest report</a></span>
+        }
+    </PageHeader>
+}
+else
+{
+    var current = latest.Run.Id == edition.Run.Id;
+    var canCompare = IsSnapshot && edition.PreviousId is not null;
+    var url = EditionId is null ? ReportUrl : EditionUrl(edition.Run.Id);
+    <PageTitle>@edition.Document.Title · Verk</PageTitle>
+    <PageHeader Title="@edition.Document.Title">
+        <ChildContent>
+            <a href="@JobSummary.ManagePath(Id, isApp: false)">@Id</a>
+            @if (!IsSnapshot || ShowData)
+            {
+                <span> published </span><a href="runs/@edition.Run.Id">@RunDisplay.Time(edition.Run.FinishedAt)</a>
+            }
+        </ChildContent>
+        <Actions>
+            <div class="form-actions">
+                @if (Dashboard.CanPinWidget(Id))
+                {
+                    <PinButton JobId="@Id" Pinned="Dashboard.Pins(Context).Contains(Id)" />
+                }
+                <form method="post" @formname="refresh-report" @onsubmit="Refresh">
+                    <AntiforgeryToken />
+                    <button>Run now</button>
+                </form>
+            </div>
+        </Actions>
+    </PageHeader>
+
+    @if (problem is not null)
+    {
+        <p class="alert" role="alert">@problem</p>
+    }
+
+    @if (edition.HasResult || !current || edition.PreviousId is not null)
+    {
+        <div class="report-toolbar">
+            @if (edition.HasResult || canCompare)
+            {
+                <nav aria-label="View output" class="report-views">
+                    <a href="@url" aria-current="@(!ShowData && comparison is null ? "page" : null)">@(IsSnapshot ? "Snapshot" : "Report")</a>
+                    @if (canCompare)
+                    {
+                        <a href="@(EditionUrl(edition.Run.Id) + "&view=compare")" aria-current="@(comparison is not null ? "page" : null)">Compare</a>
+                    }
+                    @if (edition.HasResult)
+                    {
+                        <a href="@(EditionUrl(edition.Run.Id) + "&view=data")" aria-current="@(ShowData ? "page" : null)">Data</a>
+                    }
+                </nav>
+            }
+            <nav class="edition-links" aria-label="Report editions">
+                @if (edition.PreviousId is { } previous)
+                {
+                    <a href="@EditionUrl(previous)">← Previous</a>
+                }
+                @if (current && (!IsSnapshot || ShowData))
+                {
+                    <span class="muted">Latest edition</span>
+                }
+                else if (!current)
+                {
+                    @if (edition.NextId is { } next && next != latest.Run.Id)
+                    {
+                        <a href="@EditionUrl(next)">Next →</a>
+                    }
+                    <a href="@ReportUrl">Latest edition →</a>
+                }
+            </nav>
+        </div>
+    }
+
+    @if (current)
+    {
+        <ReportNotice NewerRun="latest.NewerRun" />
+    }
+    @if (ShowData)
+    {
+        <div class="report-scroll"><ResultView Json="@Runs.ReadResult(edition.Run.Id)" /></div>
+    }
+    else if (IsSnapshot)
+    {
+        <div class="snapshot-pair">
+            <SnapshotView Edition="edition" Label="@(current ? "Latest snapshot" : "Selected snapshot")" />
+            @if (comparison is not null)
+            {
+                <SnapshotView Edition="comparison" Label="Previous edition" />
+            }
+        </div>
+    }
+    else
+    {
+        <ReportView Document="edition.Document" />
+    }
+}
+
+@code {
+    [Parameter]
+    public string Id { get; set; } = "";
+
+    [CascadingParameter]
+    private HttpContext Context { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "edition")]
+    private string? EditionId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "view")]
+    private string? View { get; set; }
+
+    private ReportSummary? latest;
+    private ReportEdition? edition;
+    private ReportEdition? comparison;
+    private string? problem;
+    private string ReportUrl => $"reports/{Uri.EscapeDataString(Id)}";
+    private string EditionUrl(string id) => $"{ReportUrl}?edition={id}";
+    private bool IsSnapshot => edition?.Document is { Blocks.Length: 0, Widget: not null };
+    private bool ShowData => View == "data" && edition is { HasResult: true };
+
+    protected override void OnParametersSet()
+    {
+        latest = Reports.Latest(Id).SingleOrDefault();
+        edition = latest is null ? null : Reports.Edition(Id, EditionId ?? latest.Run.Id);
+        comparison = IsSnapshot && View == "compare" && edition?.PreviousId is { } previous
+            ? Reports.Edition(Id, previous) : null;
+    }
+
+    private void Refresh()
+    {
+        if (edition is not null && Launcher.TryRun(Id, out var run, out problem))
+        {
+            Navigation.NavigateTo($"runs/{run.Id}");
+        }
+    }
+}

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 154">
+    <defs>
+        <linearGradient id="case" x2="0" y2="1">
+            <stop stop-color="#c9b3ff"/><stop offset="1" stop-color="#9e83fd"/>
+        </linearGradient>
+        <pattern id="vent" width="5" height="8" patternUnits="userSpaceOnUse">
+            <rect width="2.5" height="8" fill="#49336e"/>
+        </pattern>
+    </defs>
+    <rect x="14" y="15" width="228" height="129" rx="13" fill="#674aa8"/>
+    <rect x="14" y="12" width="228" height="129" rx="13" fill="url(#case)"/>
+    <circle cx="33" cy="28" r="4" fill="#49336e"/>
+    <path d="M151 24H226V32H151Z" fill="url(#vent)"/>
+    <rect x="29" y="42" width="198" height="57" rx="8" fill="#201333"/>
+    <g fill="#382955">
+        <rect x="35" y="48" width="40" height="45" rx="4"/><rect x="80" y="48" width="40" height="45" rx="4"/>
+        <rect x="136" y="48" width="40" height="45" rx="4"/><rect x="181" y="48" width="40" height="45" rx="4"/>
+    </g>
+    <g fill="none" stroke="#fffaff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M47 61C49 53 64 53 63 63Q62 68 47 84H64 M108 56H93L92 69Q110 63 108 77C106 87 95 86 92 81"/>
+        <rect x="148" y="56" width="16" height="29" rx="8"/><rect x="193" y="56" width="16" height="29" rx="8"/>
+    </g>
+    <g fill="#fffaff">
+        <circle cx="128" cy="64" r="2.5"/><circle cx="128" cy="76" r="2.5"/>
+        <rect x="29" y="109" width="79" height="19" rx="5"/>
+    </g>
+    <path stroke="#201333" stroke-width="1.5" d="M35 70.5H221"/>
+    <path fill="#271547" d="M66 114 74 118.5 66 123Z"/>
+    <g fill="#bca3ff" stroke="#7255b0">
+        <rect x="114" y="109" width="66" height="19" rx="5"/><rect x="186" y="109" width="41" height="19" rx="5"/>
+    </g>
+</svg>

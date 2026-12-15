@@ -1,0 +1,30 @@
+<header class="page-header">
+    <div class="page-heading">
+        <div class="page-title">
+            <h1>@Title</h1>
+            @Badges
+        </div>
+        @if (ChildContent is not null)
+        {
+            <p class="page-description">@ChildContent</p>
+        }
+    </div>
+    @if (Actions is not null)
+    {
+        <div class="page-actions">@Actions</div>
+    }
+</header>
+
+@code {
+    [Parameter, EditorRequired]
+    public required string Title { get; set; }
+
+    [Parameter]
+    public RenderFragment? Badges { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public RenderFragment? Actions { get; set; }
+}

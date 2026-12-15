@@ -1,0 +1,175 @@
+@page "/start"
+@inject NavigationManager Navigation
+@inject JobSchedule Schedule
+@inject PackageFeed Packages
+
+<PageTitle>Get started · Verk</PageTitle>
+<HeadContent>
+    <link rel="stylesheet" href="@Assets["start.css"]" />
+</HeadContent>
+
+<PageHeader Title="Get started">
+    <ChildContent>
+        Build a shared counter by <a href="start#terminal-heading">writing C# with the CLI</a> or
+        <a href="start#mcp-heading">working with an agent over MCP</a>.
+        For a single-file job, try the <a href="start#report-heading">weekly orders report</a>.
+    </ChildContent>
+    <Actions><a class="button button-secondary" href="@JobGuide.FileName" download>Download the job guide</a></Actions>
+</PageHeader>
+
+<div id="apps" class="start-paths">
+    <section class="card" aria-labelledby="terminal-heading">
+        <h2 id="terminal-heading"><DeskIcon Name="terminal" />Write C# with the CLI</h2>
+        <ol class="steps-list">
+            <li>
+                <h3>Install the CLI</h3>
+                <p>Install the <a href="https://dotnet.microsoft.com/download">.NET 11 SDK</a> first.</p>
+                @if (isHttps)
+                {
+                    <pre>dotnet tool install --global Verk.Cli --add-source @(baseUrl)/nuget/v3/index.json</pre>
+                }
+                else if (cli is not null)
+                {
+                    <p>Download <a href="nuget/v3/flat/@cli.LowerId/@cli.LowerVersion/@cli.FileName" download>@cli.FileName</a> and use the folder where you saved it as the package source.</p>
+                    <pre>dotnet tool install --global Verk.Cli --add-source ~/Downloads</pre>
+                }
+                else
+                {
+                    <p>This host is missing the CLI package. Ask the host administrator to rebuild Verk.</p>
+                }
+            </li>
+            <li>
+                <h3>Sign in to this host</h3>
+                <p>Create an <a href="tokens">access token</a> for the CLI. Paste it when the login command prompts you.</p>
+                <pre>verk login @baseUrl</pre>
+            </li>
+            <li>
+                <h3>Create the counter and edit the page</h3>
+                <p>Run <code>verk jobs</code> to check for existing names. If <code>SharedCounter</code> is taken, use a new name throughout.</p>
+                <pre>mkdir verk-jobs
+cd verk-jobs
+verk new SharedCounter --app</pre>
+                <p>In <code>SharedCounter/Pages/Home.razor</code>, change the heading to “Team counter”. The counter logic lives in <code>SharedCounter/Run.cs</code>.</p>
+            </li>
+            <li>
+                <h3>Test and deploy</h3>
+                <pre>verk run SharedCounter</pre>
+                <p>Check the log in your terminal. After the test passes, deploy the same files. Test again after any edit.</p>
+                <pre>verk deploy SharedCounter</pre>
+                <p class="start-next"><a href="start#app-heading">Try the counter</a></p>
+            </li>
+        </ol>
+    </section>
+
+    <section class="card" aria-labelledby="mcp-heading">
+        <h2 id="mcp-heading">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z M7 9h10M7 13h6" />
+            </svg>
+            Work with an agent over MCP
+        </h2>
+        <ol class="steps-list">
+            <li>
+                <h3>Connect your agent</h3>
+                <p>Create an <a href="tokens">access token</a> for your agent. In its MCP settings, add a Streamable HTTP server with this URL and header. Replace <code>&lt;token&gt;</code> in the settings and keep it out of chat.</p>
+                <pre>@(baseUrl)/mcp</pre>
+                <pre>Authorization: Bearer &lt;token&gt;</pre>
+                <details>
+                    <summary>Claude Code</summary>
+                    <pre>claude mcp add --transport http verk @(baseUrl)/mcp --header "Authorization: Bearer &lt;token&gt;"</pre>
+                </details>
+                <details>
+                    <summary>Claude Desktop</summary>
+                    <p>Install <a href="https://nodejs.org">Node.js</a> for the local <a href="https://www.npmjs.com/package/mcp-remote">mcp-remote</a> bridge. In Settings → Developer → Edit Config, add this server to <code>claude_desktop_config.json</code> and restart Claude.</p>
+                    <pre>@DesktopConfig</pre>
+                </details>
+            </li>
+            <li>
+                <h3>Check the connection</h3>
+                <p>Ask your agent to call <code>list_jobs</code>. If <code>SharedCounter</code> is taken, pick a new name for the prompt. If a cloud agent can’t reach this host, use a local MCP client.</p>
+            </li>
+            <li>
+                <h3>Ask the agent to build and test</h3>
+                <blockquote>Read the Verk guide with get_job_guide. Build an app called SharedCounter with the heading “Team counter” and an “Add one” button. Share the count across visitors. Test it on Verk and show me the log. Wait for my approval before deploying.</blockquote>
+            </li>
+            <li>
+                <h3>Review and deploy</h3>
+                <p>If the test fails, ask the agent to fix the code and test again. Once it passes, send this message.</p>
+                <blockquote>Deploy the exact files that passed the test and give me the app link.</blockquote>
+            </li>
+        </ol>
+    </section>
+</div>
+
+<section class="card stack" aria-labelledby="app-heading">
+    <h2 id="app-heading">Try the counter</h2>
+    <p>A test checks the home page and stops the server. Deployment keeps the app running. On the Docker host, open the app from the <a href="library">Library</a>, click <strong>Add one</strong> and refresh a second tab to see the same count.</p>
+    <p>Choose <strong>Pin to My desk</strong> in the Library to use the counter on <a href="./">My desk</a>. The starter shares its SQLite counter between <code>Pages/Home.razor</code> and the compact <code>Pages/Widget.razor</code> view. The <a href="@JobGuide.FileName" download>job guide</a> covers widgets and SQLite storage.</p>
+</section>
+
+<section class="card stack" aria-labelledby="widget-heading">
+    <h2 id="widget-heading">Publish a Razor widget</h2>
+    <p>Use a widget for a snapshot that refreshes on a schedule. Use the Verk CLI to create a daily orders example.</p>
+    <pre>verk new DailyOrders --widget
+verk run DailyOrders</pre>
+    <p>Edit the data and schedule in <code>DailyOrders/Run.cs</code> and the layout in <code>DailyOrders/Widget.razor</code>.
+        Test both files together and check the preview in the run log.</p>
+    <p>After a successful test, use <code>verk deploy DailyOrders</code>. Pin it from the <a href="library">Library</a> and choose <strong>Run now</strong> from its menu to publish the first snapshot. The example refreshes daily at 08:00 (@Schedule.TimeZone.Id).</p>
+</section>
+
+<section class="card stack" aria-labelledby="report-heading">
+    <h2 id="report-heading">Publish a weekly orders report</h2>
+    <p>A job runs once or on a schedule, then exits. This example uses sample data and needs no credentials.</p>
+    <p><strong>With the CLI</strong>, run <code>verk new WeeklyOrders</code> in your workspace and replace the contents of <code>WeeklyOrders.cs</code> with the code below. You can also paste it into <a href="jobs/new">New job</a> under the name <code>WeeklyOrders</code> and choose <strong>Upload draft</strong>.</p>
+    <pre>@JobSource.ClientReference
+using Verk.Client;
+
+var job = await Job.StartAsync();
+await job.Report("Weekly orders")
+    .Metric("Orders", 64)
+    .Chart("Orders per day", [
+        ("Mon", 12d), ("Tue", 15d), ("Wed", 14d), ("Thu", 8d),
+        ("Fri", 11d), ("Sat", 3d), ("Sun", 1d)])
+    .PublishAsync();</pre>
+    <p>Preview with <code>verk run WeeklyOrders</code> or <strong>Test run</strong>. After a successful test, use <code>verk deploy WeeklyOrders</code> or <strong>Deploy</strong>.</p>
+    <p><strong>With an agent</strong>, send the code above with this request.</p>
+    <blockquote>Test this job as WeeklyOrders on Verk. Show me the report preview and ask before deploying.</blockquote>
+    <p>After deployment, choose <strong>Run now</strong> in <a href="jobs">Jobs</a> to publish the first edition. Choose <strong>Open report</strong> in <a href="jobs">Jobs</a> or bookmark <code>@(baseUrl)/reports/WeeklyOrders</code>.</p>
+</section>
+
+<details class="card">
+    <summary><h2 id="schedule-heading">Run a job on a schedule</h2></summary>
+    <p>Add this line near the top of the job file to run at 08:00 on weekdays, @Schedule.TimeZone.Id time.</p>
+    <pre>// verk: schedule 0 8 * * 1-5</pre>
+    <p>The fields are minute, hour, day of month, month and day of week. Test and deploy the updated job to activate the schedule.</p>
+</details>
+
+<details class="card">
+    <summary><h2 id="settings-heading">Secrets and settings</h2></summary>
+    <p>Save secrets in <a href="credentials">Credentials</a> and read them with <code>job.Credential("name")</code>. Use <a href="variables">Variables</a> and <code>job.Variable("name")</code> for plain settings. Each program gets only the values its code names, including during tests.</p>
+</details>
+
+@code {
+    private string baseUrl = "";
+    private bool isHttps;
+    private Package? cli;
+
+    private string DesktopConfig => $$"""
+        {
+          "mcpServers": {
+            "verk": {
+              "command": "npx",
+              "args": ["-y", "mcp-remote", "{{baseUrl}}/mcp", "--header", "Authorization:${VERK_AUTH}"{{(isHttps ? "" : ", \"--allow-http\"")}}],
+              "env": { "VERK_AUTH": "Bearer <token>" }
+            }
+          }
+        }
+        """;
+
+    protected override void OnInitialized()
+    {
+        baseUrl = Navigation.BaseUri.TrimEnd('/');
+        isHttps = baseUrl.StartsWith("https:", StringComparison.OrdinalIgnoreCase);
+        cli = Packages.Latest(PackageFeed.CliPackageId);
+    }
+}

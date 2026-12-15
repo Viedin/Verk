@@ -1,0 +1,174 @@
+@page "/runs/{RunId}"
+@inject RunStore Runs
+@inject JobStore Jobs
+
+@if (run is null)
+{
+    <PageTitle>Run not found · Verk</PageTitle>
+    <PageHeader Title="Run not found">See all <a href="runs">runs</a>.</PageHeader>
+}
+else
+{
+    <PageTitle>@run.JobId · Verk</PageTitle>
+
+    @if (!run.IsFinished && !Paused)
+    {
+        <HeadContent>
+            <meta http-equiv="refresh" content="2" />
+        </HeadContent>
+    }
+    else if (report?.Widget is not null)
+    {
+        <HeadContent>
+            <script defer src="@Assets["report-links.js"]"></script>
+        </HeadContent>
+    }
+
+    <PageHeader Title="@run.JobId">
+        <Badges>
+            <RunStatusBadge Status="run.Status" />
+            <span class="@(run.IsTest ? "chip chip-accent" : "chip")">@RunKind(run) · @(run.VersionNumber is { } number ? $"v{number}" : "–")</span>
+        </Badges>
+        <ChildContent>
+            <a href="@JobSummary.ManagePath(run.JobId, appTest || run.Trigger == RunTrigger.App)">← Back to @run.JobId</a>
+        </ChildContent>
+    </PageHeader>
+
+    @if (!run.IsFinished)
+    {
+        <p class="notice">
+            @if (Paused)
+            {
+                <span>Auto-refresh is paused.</span>
+                <a href="runs/@run.Id">Resume auto-refresh</a>
+            }
+            else
+            {
+                <span>This page refreshes every 2 seconds.</span>
+                <a href="runs/@run.Id?refresh=off">Pause auto-refresh</a>
+            }
+        </p>
+    }
+
+    <dl class="facts">
+        <dt>Queued</dt>
+        <dd>@RunDisplay.Time(run.QueuedAt)</dd>
+        <dt>Started</dt>
+        <dd>@RunDisplay.Time(run.StartedAt)</dd>
+        <dt>Finished</dt>
+        <dd>@RunDisplay.Time(run.FinishedAt)</dd>
+        <dt>Duration</dt>
+        <dd>@RunDisplay.Duration(run.Duration)</dd>
+    </dl>
+
+    @if (run.Error is not null)
+    {
+        <p class="alert">@run.Error</p>
+    }
+
+    @if (appTest)
+    {
+        <h2>Startup check</h2>
+        @if (run.Status == RunStatus.Succeeded)
+        {
+            <p>The home page responded successfully. Verk stopped the test server. <a href="@JobSummary.ManagePath(run.JobId, isApp: true)">Manage @run.JobId</a> to review the deployment.</p>
+        }
+        else
+        {
+            <p class="muted">Verk starts the app in a temporary container and checks <code>/</code>. The test leaves the app's saved data intact.</p>
+        }
+    }
+    else if (run.Trigger != RunTrigger.App)
+    {
+        @if (report is not null)
+        {
+            <section id="report" class="run-report stack">
+                <div class="card-heading">
+                    <h2>@report.Title</h2>
+                    @if (run.IsTest || run.Status != RunStatus.Succeeded)
+                    {
+                        <span class="chip chip-accent">Report preview</span>
+                    }
+                    else if (Jobs.FindVersion(run.VersionId) is not null)
+                    {
+                        <a href="reports/@Uri.EscapeDataString(run.JobId)">Open latest report</a>
+                    }
+                </div>
+                @if (report.Widget is { } widget)
+                {
+                    <div class="widget-preview">
+                        <WidgetView Title="@report.Title" Widget="widget" Blocks="@report.Blocks" />
+                    </div>
+                }
+                @if (report.Blocks.Length > 0)
+                {
+                    <ReportView Document="report" />
+                }
+            </section>
+        }
+        @if (result is not null || report is null)
+        {
+            <h2>Result</h2>
+            <ResultView Json="@result" />
+        }
+        @if (state is not null)
+        {
+            <h2>State</h2>
+            <p class="muted">@StateNote(run)</p>
+            <ResultView Json="@state" />
+        }
+    }
+
+    <h2 id="logs-heading">Logs</h2>
+    <pre class="logs" tabindex="0" aria-labelledby="logs-heading">@(logs ?? "No output yet.")</pre>
+}
+
+@code {
+    private Run? run;
+    private bool appTest;
+    private string? result;
+    private Verk.Client.ReportDocument? report;
+    private string? logs;
+    private string? state;
+
+    [Parameter]
+    public required string RunId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "refresh")]
+    private string? Refresh { get; set; }
+
+    private bool Paused => Refresh == "off";
+
+    private string RunKind(Run run) => run.Trigger switch
+    {
+        RunTrigger.App => "App server",
+        RunTrigger.Test when appTest => "App test",
+        RunTrigger.Test => "Test run",
+        RunTrigger.Schedule => "Scheduled run",
+        _ => "Run",
+    };
+
+    private static string StateNote(Run run) => run switch
+    {
+        { IsTest: true } => "A test run doesn't keep its state. Once deployed, a successful run keeps it for the next one.",
+        { Status: RunStatus.Succeeded } => "Kept for the job's next run.",
+        _ => "Not kept, because the run didn't succeed. The next run gets the state from before.",
+    };
+
+    protected override void OnParametersSet()
+    {
+        run = Runs.Find(RunId);
+
+        if (run is not null)
+        {
+            logs = Runs.ReadLogs(run.Id);
+            appTest = run.IsTest && Jobs.FindVersion(run.VersionId) is { IsApp: true };
+            if (!appTest && run.Trigger != RunTrigger.App)
+            {
+                result = Runs.ReadResult(run.Id);
+                report = Runs.ReadReport(run.Id) is { } json ? Verk.Client.ReportDocument.Parse(json) : null;
+                state = Runs.ReadState(run.Id);
+            }
+        }
+    }
+}

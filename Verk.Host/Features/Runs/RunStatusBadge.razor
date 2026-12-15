@@ -1,0 +1,14 @@
+<span class="status status-@Status.ToString().ToLowerInvariant()">@Label</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public RunStatus Status { get; set; }
+
+    private string Label => Status switch
+    {
+        RunStatus.TimedOut => "Timed out",
+        RunStatus.SaveFailed => "Save failed",
+        RunStatus.CleanupFailed => "Cleanup failed",
+        _ => Status.ToString(),
+    };
+}

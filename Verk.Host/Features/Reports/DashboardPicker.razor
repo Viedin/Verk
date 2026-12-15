@@ -1,0 +1,53 @@
+@inject AppManager Apps
+
+<details class="desk-add">
+    <summary class="button"><DeskIcon Name="add" />Add</summary>
+    <div class="desk-menu" role="group" aria-label="Add to My desk">
+        <h2>Add to My desk</h2>
+        @if (Choices.Count > 5)
+        {
+            <label class="desk-search" hidden>
+                <DeskIcon Name="search" />
+                <input type="search" placeholder="Find an app or widget" aria-label="Find an app or widget" />
+            </label>
+        }
+        <div class="desk-choices">
+            @foreach (var id in Choices)
+            {
+                var publication = Publications.GetValueOrDefault(id);
+                var detail = publication is null ? "Awaiting first snapshot" : publication.FirstSnapshotStatus ?? id;
+                <PinButton @key="id" JobId="@id">
+                    <DeskIcon Name="@(Widgets.Contains(id) ? "file-chart" : "window")" />
+                    <span>
+                        <strong>@(publication?.Report?.Title ?? id)</strong>
+                        <small>@(Widgets.Contains(id) ? $"Widget · {detail}"
+                            : $"App · {Apps.Describe(id).Status}")</small>
+                    </span>
+                    <DeskIcon Name="add" />
+                </PinButton>
+            }
+            @if (Choices.Count == 0)
+            {
+                <p>@(HasPins ? "Everything is already pinned." : "Deploy an app or widget to add it here.")</p>
+            }
+            <p class="desk-no-results" role="status" hidden>No matches</p>
+        </div>
+        <a href="library"><DeskIcon Name="library" />Browse Library</a>
+        <a href="start#apps"><DeskIcon Name="window" />Build an app with the CLI or MCP</a>
+        <a href="start#widget-heading"><DeskIcon Name="add" />Create a Razor widget</a>
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> Choices { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public IReadOnlyDictionary<string, PublicationStatus> Publications { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public IReadOnlySet<string> Widgets { get; set; } = null!;
+
+    [Parameter]
+    public bool HasPins { get; set; }
+}

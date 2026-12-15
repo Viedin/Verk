@@ -1,0 +1,100 @@
+@using System.Text.Json
+@{
+    var value = Parse(Json);
+}
+
+@if (Json is null)
+{
+    <p class="empty">No result.</p>
+}
+else if (TableColumns(value) is { } columns)
+{
+    <table>
+        <thead>
+            <tr>
+                @foreach (var column in columns)
+                {
+                    <th>@Heading(column)</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var row in value.EnumerateArray())
+            {
+                <tr>
+                    @foreach (var column in columns)
+                    {
+                        var text = row.TryGetProperty(column, out var cell) ? cell.ToString() : "";
+                        <td>
+                            @if (IsWebLink(text))
+                            {
+                                <a href="@text" target="_blank" rel="noopener noreferrer">@text</a>
+                            }
+                            else
+                            {
+                                @text
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+else
+{
+    var text = Json.Length > MaxPreview || value.ValueKind == JsonValueKind.Undefined
+        ? Json : JsonSerializer.Serialize(value, Indented);
+    <pre class="result">@(text.Length > MaxPreview ? text[..MaxPreview] : text)</pre>
+    @if (text.Length > MaxPreview)
+    {
+        <p>Preview truncated to @MaxPreview.ToString("N0") characters.</p>
+    }
+}
+
+@code {
+    private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
+
+    [Parameter]
+    public string? Json { get; set; }
+
+    private const int MaxPreview = 32_768;
+    private const int MaxColumns = 32;
+    private const int MaxCells = 10_000;
+
+    private static JsonElement Parse(string? json)
+    {
+        if (json is null || json.Length > 256 * 1024)
+        {
+            return default;
+        }
+
+        try
+        {
+            return JsonElement.Parse(json);
+        }
+        catch (JsonException)
+        {
+            return default;
+        }
+    }
+
+    private static string[]? TableColumns(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Array || value.GetArrayLength() is 0 or > 1000 ||
+            value.EnumerateArray().Any(row => row.ValueKind != JsonValueKind.Object))
+        {
+            return null;
+        }
+
+        var limit = Math.Min(MaxColumns, MaxCells / value.GetArrayLength());
+        var columns = value.EnumerateArray().SelectMany(row => row.EnumerateObject())
+            .Select(property => property.Name).Distinct().Take(limit + 1).ToArray();
+        return columns.Length > 0 && columns.Length <= limit ? columns : null;
+    }
+
+    private static string Heading(string key) => key.Length == 0 ? key : char.ToUpperInvariant(key[0]) + key[1..];
+
+    private static bool IsWebLink(string text) =>
+        Uri.TryCreate(text, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http";
+}

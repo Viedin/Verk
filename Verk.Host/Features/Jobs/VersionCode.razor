@@ -1,0 +1,26 @@
+<details>
+    <summary>Code of v@(Version.Number)</summary>
+    @if (Version.Pages is { } pages)
+    {
+        <details open>
+            <summary>Run.cs</summary>
+            <pre class="code">@Version.Source</pre>
+        </details>
+        @foreach (var (name, source) in pages.OrderBy(page => page.Key, StringComparer.Ordinal))
+        {
+            <details>
+                <summary>@(Version.IsWidget ? name : $"Pages/{name}")</summary>
+                <pre class="code">@source</pre>
+            </details>
+        }
+    }
+    else
+    {
+        <pre class="code">@Version.Source</pre>
+    }
+</details>
+
+@code {
+    [Parameter, EditorRequired]
+    public required JobVersion Version { get; set; }
+}

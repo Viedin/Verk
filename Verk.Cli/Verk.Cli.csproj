@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>verk</ToolCommandName>
+    <PackageId>Verk.Cli</PackageId>
+    <Version>1.8.0</Version>
+    <Authors>Verk</Authors>
+    <Description>Test and deploy Verk jobs, widgets and apps from a terminal.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Verk.Host.Tests" />
+    <Compile Include="..\Verk.Host\ApiContracts.cs" Link="ApiContracts.cs" />
+    <Compile Include="..\Verk.Host\KeyName.cs" Link="KeyName.cs" />
+  </ItemGroup>
+
+</Project>

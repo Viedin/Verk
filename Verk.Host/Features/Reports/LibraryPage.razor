@@ -1,0 +1,103 @@
+@page "/library"
+@inject LibraryCatalog Catalog
+@inject DashboardStore Dashboard
+
+<PageTitle>Library · Verk</PageTitle>
+<HeadContent>
+    <link rel="stylesheet" href="@Assets["library.css"]" />
+    <script defer src="@Assets["library.js"]"></script>
+</HeadContent>
+
+<div class="library @(List ? "library-list" : null)">
+    <PageHeader Title="Library">
+        <Actions>
+            @if (items.Count > 0)
+            {
+                <nav aria-label="Library view" class="view-switch">
+                    <a href="@Url(Filter, false)" aria-current="@(!List ? "page" : null)" title="Grid view">
+                        <DeskIcon Name="library" /><span class="visually-hidden">Grid view</span>
+                    </a>
+                    <a href="@Url(Filter, true)" aria-current="@(List ? "page" : null)" title="List view">
+                        <DeskIcon Name="list" /><span class="visually-hidden">List view</span>
+                    </a>
+                </nav>
+                <details name="library-actions" class="library-setup">
+                    <summary class="button"><DeskIcon Name="add" />New</summary>
+                    <div class="library-menu">
+                        <a href="start#apps"><DeskIcon Name="window" />App setup</a>
+                        <a href="start#widget-heading"><DeskIcon Name="file-chart" />Widget setup</a>
+                    </div>
+                </details>
+            }
+        </Actions>
+    </PageHeader>
+
+    @if (items.Count == 0)
+    {
+        <div class="library-empty">
+            <section>
+                <img src="@Assets["library-app.svg"]" alt="" />
+                <h2>Apps</h2>
+                <p>Run a live web app with its own pages and storage.</p>
+                <a href="start#apps">Build your first app</a>
+            </section>
+            <section>
+                <img src="@Assets["library-widget.svg"]" alt="" />
+                <h2>Widgets</h2>
+                <p>Pin a snapshot to My desk and refresh it on a schedule.</p>
+                <a href="start#widget-heading">Create a Razor widget</a>
+            </section>
+        </div>
+    }
+    else
+    {
+        @if (Mixed)
+        {
+            <nav class="library-types" aria-label="Filter library">
+                <a href="@Url(null, List)" aria-current="@(Filter is null ? "page" : null)">All <span>@(library.Apps.Count + library.Widgets.Count)</span></a>
+                <a href="@Url("apps", List)" aria-current="@(Filter == "apps" ? "page" : null)">Apps <span>@library.Apps.Count</span></a>
+                <a href="@Url("widgets", List)" aria-current="@(Filter == "widgets" ? "page" : null)">Widgets <span>@library.Widgets.Count</span></a>
+            </nav>
+        }
+        <div class="library-grid">
+            @foreach (var item in items)
+            {
+                <LibraryCard @key="item.Job.Id" Item="item" Pinned="pins.Contains(item.Job.Id)" List="List" ReturnTo="@Url(Filter, List)" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [CascadingParameter]
+    private HttpContext Context { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "view")]
+    private string? View { get; set; }
+
+    [SupplyParameterFromQuery(Name = "type")]
+    private string? Type { get; set; }
+
+    private bool List => View == "list";
+    private bool Mixed => library.Apps.Count > 0 && library.Widgets.Count > 0;
+    private string? Filter => Mixed && Type is "apps" or "widgets" ? Type : null;
+    private LibraryContents library = null!;
+    private IReadOnlyList<LibraryItem> items = [];
+    private IReadOnlySet<string> pins = null!;
+
+    private static string Url(string? type, bool list) => type is null
+        ? list ? "library?view=list" : "library"
+        : $"library?type={type}" + (list ? "&view=list" : "");
+
+    protected override void OnInitialized()
+    {
+        library = Catalog.Load(includePreviews: !List);
+        items = Filter switch
+        {
+            "apps" => library.Apps,
+            "widgets" => library.Widgets,
+            _ => library.Apps.Concat(library.Widgets).OrderBy(item => item.Title, StringComparer.OrdinalIgnoreCase).ToArray(),
+        };
+        pins = Dashboard.Pins(Context);
+    }
+}

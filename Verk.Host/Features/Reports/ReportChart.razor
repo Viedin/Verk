@@ -1,0 +1,89 @@
+@using Verk.Client
+
+@if (Points.Count == 1)
+{
+    <p>@Points[0].Label <strong>@Points[0].Value</strong></p>
+}
+else
+{
+    var low = Points.Min(p => p.Value);
+    var high = Points.Max(p => p.Value);
+    var coordinates = Coordinates(low, high);
+    var line = string.Join(' ', coordinates);
+    <div class="report-plot">
+        <div class="report-scale">
+            @if (low == high)
+            {
+                <span>@low</span>
+            }
+            else
+            {
+                <span>@high</span>
+                <span>@low</span>
+            }
+        </div>
+        <svg viewBox="0 0 1000 100" preserveAspectRatio="none" role="img"
+             aria-label="@($"{Title}, {Points.Count} points. From {Points[0].Value} to {Points[^1].Value}.")">
+            <path d="M0 5H1000 M0 50H1000 M0 95H1000" stroke="var(--border)" vector-effect="non-scaling-stroke" />
+            <polygon points="@($"0,100 {line} 1000,100")" fill="var(--accent)" opacity=".08" />
+            <polyline points="@line" stroke="var(--accent)" stroke-linejoin="round" stroke-width="2.5"
+                      vector-effect="non-scaling-stroke" fill="none" />
+            @if (Points.Count <= 31)
+            {
+                @for (var index = 0; index < Points.Count; index++)
+                {
+                    <path d="@($"M{coordinates[index]}l0,0")" stroke="var(--accent)" stroke-linecap="round"
+                          stroke-width="7" vector-effect="non-scaling-stroke">
+                        <title>@Points[index].Label · @Points[index].Value</title>
+                    </path>
+                }
+            }
+        </svg>
+        <div class="report-labels">
+            <span>@Points[0].Label</span>
+            @if (Points.Count <= 8 && Points.All(p => p.Label.Length <= 6))
+            {
+                @for (var index = 1; index < Points.Count - 1; index++)
+                {
+                    <span>@Points[index].Label</span>
+                }
+            }
+            <span>@Points[^1].Label</span>
+        </div>
+    </div>
+    <details class="small">
+        <summary>View @Points.Count values<span class="visually-hidden">@($" for {Title}")</span></summary>
+        <table>
+            <thead>
+                <tr><th scope="col">Label</th><th scope="col">@Title</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var point in Points)
+                {
+                    <tr><td>@point.Label</td><td>@point.Value</td></tr>
+                }
+            </tbody>
+        </table>
+    </details>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<ReportPoint> Points { get; set; } = [];
+
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    private string[] Coordinates(double low, double high)
+    {
+        // Halve extreme values before subtracting so the range stays finite.
+        var scale = double.IsInfinity(high - low) ? 0.5 : 1;
+        var range = high * scale - low * scale;
+        return Points.Select((point, index) =>
+        {
+            var x = 1000.0 * index / (Points.Count - 1);
+            var y = range == 0 ? 50 : 5 + (high * scale - point.Value * scale) / range * 90;
+            return FormattableString.Invariant($"{x:0.##},{y:0.##}");
+        }).ToArray();
+    }
+}

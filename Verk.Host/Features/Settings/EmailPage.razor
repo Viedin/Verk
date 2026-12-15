@@ -1,0 +1,113 @@
+@page "/settings/email"
+@inject EmailSettingsStore Email
+@inject JobStore Jobs
+@inject NavigationManager Navigation
+
+<PageTitle>Outgoing email · Verk</PageTitle>
+
+<PageHeader Title="Outgoing email">
+    <ChildContent>Apps and jobs that call <code>job.SendEmailAsync</code> use this server.</ChildContent>
+    <Badges>
+        @if (saved is not null)
+        {
+            <span class="chip chip-success">Set up</span>
+        }
+    </Badges>
+</PageHeader>
+
+<section class="card stack email-settings" aria-labelledby="email-heading">
+    <h2 id="email-heading">SMTP connection</h2>
+    <p class="muted">Use a STARTTLS port, usually 587. Verk doesn’t support port 465.</p>
+    <EditForm Model="Input" FormName="save-email" OnValidSubmit="Save" class="email-form">
+        <DataAnnotationsValidator />
+        <div class="email-server">
+            <div class="field">
+                <label for="email-host">SMTP server</label>
+                <InputText id="email-host" @bind-Value="Input!.Host" placeholder="smtp.example.com" autocomplete="off" />
+            </div>
+            <div class="field">
+                <label for="email-port">Port</label>
+                <InputNumber id="email-port" @bind-Value="Input!.Port" min="1" max="65535" />
+            </div>
+        </div>
+        <div class="field">
+            <label for="email-from">Send as</label>
+            <InputText id="email-from" @bind-Value="Input!.From" placeholder="Verk <verk@example.com>" />
+        </div>
+        <div class="field">
+            <label for="email-username">Username</label>
+            <InputText id="email-username" @bind-Value="Input!.Username" autocomplete="off" aria-describedby="username-hint" />
+            <span id="username-hint" class="hint">Leave blank for a server without sign-in. This also clears any saved password.</span>
+        </div>
+        <div class="field">
+            <label for="email-password">Password</label>
+            <input id="email-password" type="password" name="Input.Password" autocomplete="new-password" aria-describedby="password-hint" />
+            <span id="password-hint" class="hint">@(saved?.EncryptedPassword is null ? "Verk encrypts the password and never shows it again." : "Leave blank to keep the password only if the server, port and username stay the same.")</span>
+            @if (problem is not null)
+            {
+                <p class="alert" role="alert">@problem</p>
+            }
+        </div>
+        <ValidationSummary />
+        <button type="submit">Save email settings</button>
+    </EditForm>
+
+    @if (usedBy.Count > 0)
+    {
+        <p>
+            Used by
+            @foreach (var job in usedBy)
+            {
+                <a class="used-by" href="@job.ManageUrl">@job.Id</a>
+            }
+        </p>
+    }
+
+    @if (saved is not null)
+    {
+        <form method="post" class="form-actions" @formname="remove-email" @onsubmit="Remove">
+            <AntiforgeryToken />
+            <button class="button-secondary button-danger-text">Remove email settings</button>
+            <span class="muted small">Updated @RunDisplay.Time(saved.UpdatedAt)</span>
+        </form>
+    }
+</section>
+
+@code {
+    private EmailSettings? saved;
+    private string? problem;
+    private IReadOnlyList<JobSummary> usedBy = [];
+
+    [SupplyParameterFromForm(FormName = "save-email")]
+    private EmailInput? Input { get; set; }
+
+    protected override void OnInitialized()
+    {
+        saved = Email.Find();
+        usedBy = Jobs.List().Where(job => job.UsesEmail).ToList();
+
+        Input ??= saved is null
+            ? new EmailInput()
+            : new EmailInput { Host = saved.Host, Port = saved.Port, Username = saved.Username, From = saved.From };
+    }
+
+    private void Save()
+    {
+        try
+        {
+            Email.Save(Input!);
+        }
+        catch (ApiProblem exception)
+        {
+            problem = exception.Explanation;
+            return;
+        }
+        Navigation.NavigateTo("settings/email");
+    }
+
+    private void Remove()
+    {
+        Email.Remove();
+        Navigation.NavigateTo("settings/email");
+    }
+}

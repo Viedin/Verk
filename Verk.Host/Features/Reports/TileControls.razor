@@ -1,0 +1,44 @@
+<div class="tile-controls">
+    <button class="tile-move" type="button" aria-pressed="false" aria-describedby="desk-help" title="Drag or use arrow keys to move">
+        <span><DeskIcon Name="drag-move-2" /><span class="move-label">Move</span><span class="visually-hidden"> @Title</span></span>
+    </button>
+    <button class="tile-remove" type="button" title="Unpin">
+        <DeskIcon Name="unpin" /><span class="visually-hidden">Unpin @Title</span>
+    </button>
+    <div class="tile-size">
+        <label>
+            <span class="visually-hidden">Width of @Title</span>
+            <select class="tile-width">
+                <option value="3">¼ width</option>
+                <option value="4">⅓ width</option>
+                <option value="6">½ width</option>
+                <option value="8">⅔ width</option>
+                <option value="9">¾ width</option>
+                <option value="12">Full width</option>
+            </select>
+        </label>
+        <label>
+            <span class="visually-hidden">Height of @Title</span>
+            <select class="tile-height">
+                @for (var rows = MinRows; rows <= DashboardTile.MaxRows; rows++)
+                {
+                    <option value="@rows">@rows @(rows == 1 ? "row" : "rows")</option>
+                }
+            </select>
+        </label>
+        <button type="button" class="tile-reset" title="Reset size">
+            <DeskIcon Name="reset-left" /><span class="visually-hidden">Reset size of @Title</span>
+        </button>
+    </div>
+    <button class="tile-resize" type="button" title="Drag to resize or use arrow keys" aria-describedby="desk-help">
+        <DeskIcon Name="expand-diagonal-2" /><span class="visually-hidden">Resize @Title</span>
+    </button>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public int MinRows { get; set; }
+}

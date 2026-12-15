@@ -1,0 +1,68 @@
+@{
+    var periods = Activity.Periods;
+    var window = Activity.Window;
+    var step = Math.Max(1, (Activity.Peak + 3) / 4);
+    var ceiling = step * 4;
+}
+<section class="run-chart card" aria-label="Run activity">
+    <div class="chart-heading">
+        <h2>@window.Total @(window.Total == 1 ? "run" : "runs")</h2>
+        <div class="run-legend">
+            <span><i class="run-success"></i>@window.Succeeded succeeded</span>
+            <span><i class="run-issue"></i>@IssueLabel(window.Issues)</span>
+            <span><i class="run-active"></i>@window.Active active</span>
+        </div>
+    </div>
+    <div class="chart-plot">
+        <div class="chart-scale" aria-hidden="true">
+            @for (var tick = 4; tick >= 0; tick--)
+            {
+                <span>@(tick * step)</span>
+            }
+        </div>
+        <div class="chart-bars" data-range="@Range">
+            @foreach (var period in periods)
+            {
+                var current = period == Selected;
+                var title = $"{period.Title} UTC · {period.Succeeded} succeeded, {IssueLabel(period.Issues)}, {period.Active} active";
+                var url = RunDisplay.HistoryUrl(Range, current ? null : period, IssuesOnly);
+                <div class="chart-period">
+                    @if (period.Total > 0)
+                    {
+                        <a class="chart-column" href="@url" title="@title" aria-label="@title"
+                           aria-current="@(current ? "true" : null)">
+                            <span class="bar-count">@period.Total</span>
+                            <span class="run-active" style="height: @Percent(period.Active, ceiling)"></span>
+                            <span class="run-issue" style="height: @Percent(period.Issues, ceiling)"></span>
+                            <span class="run-success" style="height: @Percent(period.Succeeded, ceiling)"></span>
+                        </a>
+                    }
+                    <span class="chart-label" aria-hidden="true">@period.Label</span>
+                </div>
+            }
+        </div>
+    </div>
+    <div class="chart-note">
+        <span>@(Range == "24h" ? "Queued by hour" : "Queued by day") · UTC</span>
+        <span>@(Selected is null ? "Select a bar to filter" : "Select the same bar to clear")</span>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public RunActivity Activity { get; set; } = null!;
+
+    [Parameter, EditorRequired]
+    public string Range { get; set; } = "";
+
+    [Parameter]
+    public RunPeriod? Selected { get; set; }
+
+    [Parameter]
+    public bool IssuesOnly { get; set; }
+
+    private static string IssueLabel(int count) => count == 1 ? "1 issue" : $"{count} issues";
+
+    private static string Percent(int value, int ceiling) =>
+        FormattableString.Invariant($"{100d * value / ceiling:0.####}%");
+}

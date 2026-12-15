@@ -1,0 +1,64 @@
+.start-paths {
+    display: grid;
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+}
+
+.start-paths section {
+    min-width: 0;
+    margin: 0;
+}
+
+.card { overflow-wrap: anywhere; }
+
+@media (min-width: 920px) {
+    .start-paths { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .start-next { display: none; }
+}
+
+.start-paths h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 1rem;
+    scroll-margin-top: 1.5rem;
+}
+
+.start-paths h2 svg {
+    width: 22px;
+    height: 22px;
+    flex: none;
+    color: var(--accent);
+}
+
+.steps-list h3 {
+    margin: 1.25rem 0 0;
+    font-size: 1rem;
+    font-weight: 620;
+}
+
+.steps-list li::marker {
+    color: var(--accent);
+    font-weight: 620;
+}
+
+.steps-list p, .steps-list details {
+    margin: 0.4rem 0 0;
+}
+
+.steps-list pre {
+    padding: 0.65rem 0.85rem;
+    border: 0;
+    background: var(--surface-sunken);
+    border-radius: var(--radius-small);
+    user-select: all;
+}
+
+blockquote {
+    margin: 0.5rem 0 0;
+    padding: 0.75rem 1rem;
+    background: var(--accent-soft);
+    border-radius: var(--radius) var(--radius) var(--radius) 0;
+    user-select: all;
+}

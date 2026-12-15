@@ -1,0 +1,55 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Verk.Host.Tests" />
+    <EmbeddedResource Include="../Verk.Client/build/App.razor" LogicalName="App.razor" />
+    <EmbeddedResource Include="../Verk.Client/build/_Imports.razor" LogicalName="_Imports.razor" />
+    <EmbeddedResource Include="../Verk.Client/build/Widget.razor.cs" LogicalName="Widget.razor.cs" />
+    <ProjectReference Include="..\Verk.Client\Verk.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Keep previously deployed programs runnable without exposing the old package on the feed. -->
+    <None Include="../artifacts/packages/Kvarn.Client.1.7.0.nupkg" Condition="Exists('../artifacts/packages/Kvarn.Client.1.7.0.nupkg')"
+          Link="legacy/Kvarn.Client.1.7.0.nupkg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Update="Features\Runs\Worker.Dockerfile" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Features\Jobs\JobGuide.md" Link="JobGuide.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <VerkPackagesPath>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)..', 'artifacts', 'packages'))</VerkPackagesPath>
+  </PropertyGroup>
+
+  <Target Name="PackVerkPackages" AfterTargets="Build">
+    <MSBuild Projects="..\Verk.Client\Verk.Client.csproj;..\Verk.Cli\Verk.Cli.csproj" Targets="Restore" Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+    <MSBuild Projects="..\Verk.Client\Verk.Client.csproj;..\Verk.Cli\Verk.Cli.csproj" Targets="Pack" Properties="Configuration=$(Configuration);PackageOutputPath=$(VerkPackagesPath)" />
+    <ItemGroup>
+      <VerkPackage Include="$(VerkPackagesPath)Verk.*.nupkg" />
+    </ItemGroup>
+    <Copy SourceFiles="@(VerkPackage)" DestinationFolder="$(OutDir)packages" SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="PublishVerkPackages" AfterTargets="Publish" DependsOnTargets="PackVerkPackages">
+    <Copy SourceFiles="@(VerkPackage)" DestinationFolder="$(PublishDir)packages" SkipUnchangedFiles="true" />
+  </Target>
+
+  <ItemGroup>
+    <PackageReference Include="Cronos" Version="0.13.0" />
+    <PackageReference Include="Markdig" Version="1.6.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
+    <PackageReference Include="ModelContextProtocol.AspNetCore" Version="2.4.1" />
+  </ItemGroup>
+
+</Project>

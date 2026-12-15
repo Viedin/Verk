@@ -1,0 +1,61 @@
+@using System.Text.Json
+@using Verk.Client
+
+<iframe class="dashboard-widget" title="@Title" height="@Widget.Height" sandbox="allow-scripts"
+        referrerpolicy="no-referrer" loading="lazy" data-report-links="@ReportLinks" srcdoc="@Frame"></iframe>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public ReportWidget Widget { get; set; } = null!;
+
+    [Parameter]
+    public ReportBlock[] Blocks { get; set; } = [];
+
+    private string? ReportLinks
+    {
+        get
+        {
+            var links = Blocks.Where(block => block.Kind == "list")
+                .SelectMany(block => block.Items ?? [])
+                .SelectMany(item => new[] { item.Url, item.Link })
+                .Select(ReportMarkdown.WebLink).OfType<string>().Distinct().ToArray();
+            return links.Length == 0 ? null : JsonSerializer.Serialize(links);
+        }
+    }
+
+    // Keep uploaded markup in an opaque origin. Serialize data again so even hand-written
+    // report JSON cannot terminate its script element. Razor encodes the srcdoc attribute.
+    private string Frame => $$"""
+        <!doctype html>
+        <html>
+        <head>
+            <meta charset="utf-8">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+            <meta name="referrer" content="no-referrer">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <style>
+                :root { color-scheme: light dark; font: 14px/1.35 system-ui, sans-serif }
+                *, *::before, *::after { box-sizing: border-box }
+                html, body { height: 100%; margin: 0 }
+            </style>
+            <script type="application/json" id="verk-data">{{JsonSerializer.Serialize(Widget.Data)}}</script>
+            <script>
+                window.verk = { data: JSON.parse(document.getElementById("verk-data").textContent) };
+                window.kvarn = window.verk; // Published widgets may still read kvarn.data.
+                function openReportLink(event) {
+                    const link = event.target.closest?.('a[href][target="_blank"]');
+                    if (!link || !event.isTrusted || event.defaultPrevented || event.button > 1) return;
+                    event.preventDefault();
+                    parent.postMessage({ type: "verk.openReportLink", href: link.href }, "*");
+                }
+                document.addEventListener("click", openReportLink);
+                document.addEventListener("auxclick", openReportLink);
+            </script>
+        </head>
+        <body>{{Widget.Html}}</body>
+        </html>
+        """;
+}

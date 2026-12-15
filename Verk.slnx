@@ -1,0 +1,6 @@
+<Solution>
+  <Project Path="Verk.Cli/Verk.Cli.csproj" />
+  <Project Path="Verk.Client/Verk.Client.csproj" />
+  <Project Path="Verk.Host.Tests/Verk.Host.Tests.csproj" />
+  <Project Path="Verk.Host/Verk.Host.csproj" />
+</Solution>

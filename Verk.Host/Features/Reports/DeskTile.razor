@@ -1,0 +1,102 @@
+@using Verk.Api
+@using Verk.Client
+
+@{
+    var id = Tile.JobId;
+    var title = Document?.Title ?? id;
+    var manage = JobSummary.ManagePath(id, App is not null);
+    var appUrl = App?.Url is null ? null : $"apps/{Uri.EscapeDataString(id)}";
+    var url = appUrl ?? (Document is null ? manage : $"reports/{Uri.EscapeDataString(id)}");
+    var shortcut = App is not null && (appUrl is null || !CanEmbed);
+    var defaultRows = shortcut ? 1 : App is not null && Home ? 3 : DashboardTile.RowsFor(Document?.Widget?.Height ?? 274);
+    var minRows = Math.Min(2, defaultRows);
+    var rows = Tile.Height == 0 ? defaultRows : Math.Max(minRows, Tile.Height);
+    var cell = Tile.Column == 0 ? null : $"--column: {Tile.Column}; --row: {Tile.Row}";
+}
+
+<article class="desk-tile" aria-label="@title" data-job="@id" data-width="@Tile.Width"
+         data-default-rows="@defaultRows" style="--rows: @rows; @cell">
+    <div class="desk-stage">
+        <div class="desk-content" inert="@Arranging">
+            @if (shortcut)
+            {
+                <a class="card desk-shortcut" href="@url">
+                    <DeskIcon Name="window" />
+                    <strong>@title</strong>
+                    <span>@(appUrl is null ? App!.Status : "Open app")</span>
+                    <DeskIcon Name="arrow-right-up" />
+                </a>
+            }
+            else if (App?.Url is { } address)
+            {
+                <AppWidget Title="@title" Address="@address" Home="Home" Interactive="@(!Arranging)" />
+            }
+            else if (Document?.Widget is { } widget)
+            {
+                <WidgetView Title="@title" Widget="widget" Blocks="@Document.Blocks" />
+            }
+            else
+            {
+                <div class="card stack">
+                    @if (Publication?.FirstSnapshotStatus is { } status)
+                    {
+                        <strong>@status</strong>
+                        <a href="runs/@Publication.LastRun.Id">View latest run for @id</a>
+                    }
+                    else
+                    {
+                        <strong>Waiting for the first snapshot</strong>
+                        <a href="@manage">Manage @id to run it now</a>
+                    }
+                </div>
+            }
+        </div>
+        @if (Arranging)
+        {
+            <div class="desk-overlay">
+                @if (id == Move)
+                {
+                    <a class="button" href="./?arrange=true">Selected<span class="visually-hidden">, deselect @title</span></a>
+                }
+                else if (Move is null)
+                {
+                    <a class="button button-secondary" href="./?arrange=true&move=@Uri.EscapeDataString(id)">Move @title</a>
+                }
+                else
+                {
+                    <button form="swap-pins" name="Input.Second" value="@id">Swap here<span class="visually-hidden"> with @title</span></button>
+                }
+                <PinButton JobId="@id" Pinned="true" />
+            </div>
+        }
+        else
+        {
+            <TileControls Title="@title" MinRows="@minRows" />
+        }
+    </div>
+    <div class="desk-caption" hidden="@(!Arranging)">
+        <h2><a href="@url" title="@title"><span>@title</span><DeskIcon Name="arrow-right-up" /></a></h2>
+        @if (Publication?.Report?.NewerRun is { } update)
+        {
+            var failed = update.IsFinished && update.Status != RunStatus.Succeeded;
+            <a class="desk-state @(failed ? "desk-failed" : null)" href="runs/@update.Id" title="Showing the last published edition">
+                @(failed ? "Update failed" : update.IsFinished ? "No new edition" : "Updating")
+                <span class="visually-hidden">@($" for {title}. Showing the last published edition.")</span>
+            </a>
+        }
+        <a class="desk-manage" href="@manage" title="Manage @title">
+            <DeskIcon Name="settings" /><span class="visually-hidden">Manage @title</span>
+        </a>
+    </div>
+</article>
+
+@code {
+    [Parameter, EditorRequired] public DashboardTile Tile { get; set; } = null!;
+    [Parameter] public AppInfo? App { get; set; }
+    [Parameter] public PublicationStatus? Publication { get; set; }
+    [Parameter] public ReportDocument? Document { get; set; }
+    [Parameter] public bool CanEmbed { get; set; }
+    [Parameter] public bool Home { get; set; }
+    [Parameter] public bool Arranging { get; set; }
+    [Parameter] public string? Move { get; set; }
+}

@@ -1,0 +1,591 @@
+/* Loaded only on My desk. */
+main {
+    max-width: none;
+    padding-inline: clamp(1rem, 2vw, 3rem);
+    padding-top: clamp(1rem, 1.5vw, 2rem);
+}
+
+.desk {
+    container-type: inline-size;
+    --desk-gap: 14px;
+}
+
+.desk:not(.editing) .page-header {
+    margin: 0;
+}
+
+.desk .page-header, .desk-actions, .desk-save {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.desk .page-header {
+    margin-bottom: 1.15rem;
+    flex-wrap: wrap;
+}
+
+.desk h2, .desk-menu h2 {
+    margin: 0;
+}
+
+.desk-actions, .desk.editing .desk-save {
+    display: flex;
+}
+
+.desk .page-actions {
+    margin-left: auto;
+    max-width: none;
+    text-align: left;
+}
+
+.desk-actions {
+    position: relative;
+    font-size: 0.88rem;
+}
+
+@media (width > 960px) {
+    .desk-actions::after {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        right: -1rem;
+        border-right: 1px solid var(--border);
+    }
+}
+
+.desk button, .desk .button, .desk-actions :is(.button, button, .desk-menu a), .desk-search {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.78rem;
+    font-size: 0.88rem;
+    font-weight: 530;
+    border-radius: 8px;
+}
+
+.desk-actions summary {
+    list-style: none;
+}
+
+.desk-actions summary::-webkit-details-marker {
+    display: none;
+}
+
+.desk-actions .desk-add summary {
+    background: var(--accent);
+    color: var(--on-accent);
+    padding-left: 0.55rem;
+}
+
+.desk-actions .desk-add summary .desk-icon {
+    width: 20px;
+    height: 20px;
+}
+
+.desk .button-secondary:hover, .desk-actions .button-secondary:hover {
+    background: var(--surface-sunken);
+    color: var(--text);
+}
+
+.desk-actions .desk-add[open] summary .desk-icon {
+    transform: rotate(45deg);
+}
+
+.desk-menu {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 0.6rem);
+    right: 0;
+    width: min(23rem, 100vw - 2rem);
+    padding: 0.45rem;
+    border: 1px solid var(--border);
+    border-radius: 15px;
+    background: var(--surface);
+    box-shadow: 0 2px 6px #0001, 0 12px 32px #0002;
+    overflow-wrap: anywhere;
+}
+
+.desk-menu h2 {
+    padding: 0.5rem 0.7rem 0.65rem;
+    font-size: 0.98rem;
+}
+
+.desk-menu p {
+    margin: 0.5rem 0.7rem 0.8rem;
+    color: var(--muted);
+}
+
+.desk-actions .desk-menu a {
+    color: var(--accent);
+    padding: 0.7rem;
+    width: 100%;
+    text-decoration: none;
+}
+
+.desk-choices {
+    max-height: min(50dvh, 23rem);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-bottom: 0.4rem;
+    margin-bottom: 0.35rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.desk-actions .pin-button {
+    display: flex;
+    width: 100%;
+    text-align: left;
+    white-space: normal;
+    gap: 0.7rem;
+    padding: 0.65rem;
+    border: 0;
+}
+
+.desk-choices .pin-button > svg:first-of-type {
+    box-sizing: content-box;
+    padding: 0.55rem;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 9px;
+}
+
+.desk-choices .pin-button > svg:last-child {
+    margin-left: auto;
+    color: var(--muted);
+}
+
+.desk-choices strong, .desk-choices small {
+    display: block;
+}
+
+.desk-choices strong {
+    font-weight: 600;
+}
+
+.desk-choices small {
+    font-size: 0.8rem;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.desk-menu a:hover {
+    background: var(--surface-sunken);
+}
+
+.desk-actions .desk-search {
+    display: flex;
+    background: var(--surface-sunken);
+    color: var(--muted);
+    margin: 0 0.4rem 0.5rem;
+}
+
+.desk-search input[type="search"] {
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    width: 100%;
+    padding: 0.15rem;
+    font: inherit;
+}
+
+.desk-empty {
+    padding: clamp(3rem, 12vh, 9rem) 1rem;
+    color: var(--muted);
+    text-align: center;
+}
+
+.desk-empty h2 {
+    margin-top: 1.5rem;
+    color: var(--text);
+    font-size: 1.65rem;
+    letter-spacing: -0.035em;
+}
+
+.desk-empty p {
+    margin: 0.4rem 0 0;
+}
+
+.desk-empty .form-actions {
+    justify-content: center;
+    margin-top: 1.5rem;
+}
+
+.desk-empty .button {
+    padding: 0.65rem 1rem;
+    font-weight: 600;
+}
+
+/* Each tile keeps its preferred width when the grid collapses. */
+.dashboard-grid {
+    --track: 130px;
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    grid-auto-rows: var(--track);
+    gap: var(--desk-gap);
+    --columns: 4;
+}
+
+.desk-tile {
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    grid-column: var(--column, auto) / span var(--span, 6);
+    grid-row: var(--row, auto) / span var(--rows);
+    border-radius: 17px;
+}
+
+.desk-tile[data-width="3"] { --span: 3; }
+.desk-tile[data-width="4"] { --span: 4; }
+.desk-tile[data-width="8"] { --span: 8; }
+.desk-tile[data-width="9"] { --span: 9; }
+.desk-tile[data-width="12"] { --span: 12; }
+
+.desk-stage {
+    position: relative;
+    min-height: 0;
+    flex: 1;
+    border-radius: inherit;
+}
+
+.desk-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.desk-content > :is(.card, .dashboard-widget) {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+}
+
+.desk-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    border-radius: 17px;
+    backdrop-filter: blur(3px);
+    background: #14142099;
+}
+
+.desk-overlay .button, .desk-overlay button {
+    background: var(--surface);
+    color: var(--text);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-grid .card {
+    margin: 0;
+    min-width: 0;
+}
+
+.desk-shortcut {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    text-decoration: none;
+}
+
+.desk-shortcut strong {
+    margin-right: auto;
+    color: var(--text);
+    overflow-wrap: anywhere;
+}
+
+.desk-caption {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+    padding-inline: 0.65rem 0.25rem;
+    min-height: 34px;
+}
+
+.desk-caption h2 {
+    flex: 1;
+    min-width: 0;
+    font-size: 0.86rem;
+    font-weight: 580;
+    color: var(--text);
+}
+
+.desk-caption a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    max-width: 100%;
+    min-height: 28px;
+    color: inherit;
+    text-decoration: none;
+    vertical-align: middle;
+}
+
+.desk-caption h2 span {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.desk-caption h2 svg {
+    width: 15px;
+    height: 15px;
+}
+
+.desk-caption .desk-failed {
+    color: var(--danger);
+}
+
+.desk-caption .desk-manage {
+    justify-content: center;
+    min-width: 30px;
+    border-radius: var(--radius-small);
+}
+
+.desk-caption a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+.desk-caption .desk-manage:hover {
+    color: var(--accent);
+    background: var(--surface-sunken);
+    text-decoration: none;
+}
+
+.desk-caption .desk-state {
+    white-space: nowrap;
+}
+
+/* Layout editor */
+.desk-actions [hidden], .desk [hidden], .desk-save, .tile-controls, #desk-help, .desk-stack-help, body:has(.desk.editing) .desk-actions {
+    display: none;
+}
+
+.desk.editing .page-header {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    padding-block: 0.6rem;
+    margin-block: -0.6rem 0.55rem;
+    background: var(--background);
+}
+
+.desk .desk-fit {
+    border-color: transparent;
+}
+
+.editing .dashboard-grid {
+    isolation: isolate;
+    padding-bottom: calc(2 * (var(--track) + var(--desk-gap)));
+    overflow-anchor: none;
+}
+
+.editing .dashboard-grid::before {
+    content: "";
+    position: absolute;
+    inset: calc(var(--desk-gap) / -2);
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+        radial-gradient(circle at 2px 2px, var(--muted) 1.5px, transparent 2px),
+        linear-gradient(to right, var(--border) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--border) 1px, transparent 1px);
+    background-size: calc(100% / 12) calc(var(--track) + var(--desk-gap));
+    background-position: -1.5px -1.5px, 0 0, 0 0;
+}
+
+.editing .dashboard-grid:has(.is-selected) {
+    cursor: crosshair;
+}
+
+.desk.editing #desk-help {
+    display: block;
+    font-size: 0.88rem;
+    color: var(--muted);
+    margin: -0.3rem 0 1.1rem;
+}
+
+:is(.editing, .arranging) .desk-tile {
+    scroll-margin-top: 5rem;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+}
+
+.editing .desk-content {
+    opacity: 0.6;
+}
+
+.editing .tile-controls {
+    display: block;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    user-select: none;
+    background: #10122224;
+    --tool-size: 34px;
+    --inset: 10px;
+}
+
+.tile-controls button, .tile-size, .tile-move > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    min-height: var(--tool-size);
+    min-width: var(--tool-size);
+    padding: 0;
+    box-shadow: 0 2px 8px #0002;
+}
+
+.tile-controls button:hover, .tile-move:hover > span {
+    color: var(--accent);
+}
+
+.tile-controls .tile-move {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    border-radius: inherit;
+    cursor: grab;
+    touch-action: none;
+}
+
+.tile-move > span {
+    position: absolute;
+    top: var(--inset);
+    left: var(--inset);
+    padding: 0 0.75rem;
+    gap: 0.45rem;
+    touch-action: none;
+}
+
+.tile-remove {
+    position: absolute;
+    top: var(--inset);
+    right: var(--inset);
+}
+
+.tile-controls .tile-remove:hover {
+    color: var(--danger);
+}
+
+.tile-size, .tile-resize {
+    position: absolute;
+    bottom: var(--inset);
+}
+
+.tile-size {
+    left: var(--inset);
+    padding: 0 0.3rem;
+    gap: 0.25rem;
+}
+
+.tile-size label {
+    display: flex;
+    align-items: center;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--muted);
+}
+
+.tile-size label + label {
+    border-left: 1px solid var(--border);
+    padding-right: 0.2rem;
+}
+
+.tile-size select {
+    background: transparent;
+    color: var(--text);
+    width: auto;
+    padding: 0.25rem;
+    font: inherit;
+    border: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+.tile-controls .tile-reset {
+    border: 0;
+    box-shadow: none;
+    min-width: calc(var(--tool-size) - 6px);
+}
+
+.tile-resize {
+    right: var(--inset);
+    cursor: nwse-resize;
+    touch-action: none;
+}
+
+.desk-tile:is(.is-selected, .is-dragging, .is-resizing) {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.desk-tile:is(.is-selected, .is-dragging) .tile-move > span {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+}
+
+.desk-tile.is-dragging {
+    z-index: 2;
+    box-shadow: 0 14px 40px #0004;
+}
+
+.is-dragging .tile-move {
+    cursor: grabbing;
+}
+
+@container (max-width: 1240px) {
+    .dashboard-grid { --columns: 3; }
+    .desk-tile[data-width="3"] { --span: 4; }
+    .desk-tile[data-width="9"] { --span: 8; }
+    .dashboard-grid:not(.positioned) .desk-tile { grid-column-start: auto; grid-row-start: auto; }
+    .tile-width option:is([value="3"], [value="9"]) { display: none; }
+}
+
+@container (max-width: 940px) {
+    .dashboard-grid { --columns: 2; }
+    .desk-tile[data-width]:not([data-width="12"]) { --span: 6; }
+    .tile-width option:is([value="4"], [value="8"]) { display: none; }
+}
+
+@container (max-width: 645px) {
+    .dashboard-grid { --columns: 1; }
+    .dashboard-grid .desk-tile[data-width] { --span: 12; grid-column-start: auto; grid-row-start: auto; }
+    .editing .dashboard-grid { padding-bottom: 0; }
+    .editing .dashboard-grid::before, .desk-grid-help, .desk .desk-fit { display: none; }
+    .desk-stack-help { display: inline; }
+    .tile-size label:first-child { display: none; }
+    .tile-size label + label { border: 0; }
+    .tile-resize { cursor: ns-resize; }
+}
+
+@media (max-width: 560px) {
+    .desk-actions { gap: 0.35rem; }
+    .desk-actions .button { padding: 0.35rem 0.5rem; }
+    .desk-arrange svg, .desk-add summary svg { display: none; }
+}
+
+@media (pointer: coarse) {
+    .editing .tile-controls { --tool-size: 42px; --inset: 8px; }
+    .tile-controls .tile-move { touch-action: pan-y; }
+    .tile-size select { font-size: 16px; }
+    .tile-size label { min-height: 40px; }
+    .desk-actions .pin-button { min-height: 44px; }
+}

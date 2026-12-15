@@ -1,0 +1,34 @@
+@inject CredentialStore Credentials
+@inject VariableStore Variables
+
+@if (Keys.Count > 0)
+{
+    <ul class="tags" aria-label="@Label">
+        @foreach (var key in Keys)
+        {
+            var missing = IsCredential ? !Credentials.Has(key) : Variables.Find(key) is null;
+            <li>
+                <a class="@(missing ? "tag tag-missing" : "tag")" href="@Page?name=@Uri.EscapeDataString(key)">
+                    <span class="tag-kind">@(IsCredential ? "secret" : "var")</span>
+                    @key
+                    @if (missing)
+                    {
+                        <span class="tag-note">missing</span>
+                    }
+                </a>
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required IReadOnlyList<string> Keys { get; set; }
+
+    [Parameter]
+    public bool IsCredential { get; set; }
+
+    private string Page => IsCredential ? "credentials" : "variables";
+
+    private string Label => IsCredential ? "Credentials" : "Variables";
+}

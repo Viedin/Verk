@@ -1,0 +1,103 @@
+@page "/tokens"
+@inject TokenStore Tokens
+@inject NavigationManager Navigation
+
+<PageTitle>Access tokens · Verk</PageTitle>
+
+<PageHeader Title="Access tokens">
+    Tokens give the CLI, API clients and MCP assistants access to test and deploy apps and jobs. Create one per client and revoke it when you stop using it.
+</PageHeader>
+
+@if (created is not null)
+{
+    <section class="card card-success stack" aria-labelledby="created-heading" role="status">
+        <h2 id="created-heading">Token for @createdName</h2>
+        <p>Copy this token now. Verk only stores its hash and can’t show it again.</p>
+        <div class="field field-wide">
+            <label for="created-token">Token</label>
+            <input id="created-token" class="code-input" readonly value="@created" autocomplete="off" spellcheck="false" />
+        </div>
+        <p class="muted">Sign in with <code>verk login @Navigation.BaseUri.TrimEnd('/')</code> and paste the token when prompted, or <a href="start#mcp-heading">set up MCP</a>.</p>
+        <div><a class="button button-secondary" href="tokens">Hide token</a></div>
+    </section>
+}
+
+<EditForm Model="Input" FormName="create-token" OnValidSubmit="Create" class="card setting-form">
+    <DataAnnotationsValidator />
+    <div class="field field-wide">
+        <label for="token-name">Token name</label>
+        <InputText id="token-name" @bind-Value="Input!.Name" autocomplete="off" placeholder="Anna’s laptop or Claude Desktop" maxlength="100" />
+    </div>
+    <button type="submit">Create token</button>
+    <ValidationSummary />
+</EditForm>
+
+@if (tokens.Count == 0)
+{
+    <p class="empty">No tokens yet.</p>
+}
+else
+{
+    <form method="post" @formname="revoke-token" @onsubmit="Revoke">
+        <AntiforgeryToken />
+        <table class="activity-table">
+            <thead>
+                <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Created</th>
+                    <th scope="col">Last used</th>
+                    <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var token in tokens)
+                {
+                    <tr @key="token.Id">
+                        <td><strong>@token.Name</strong></td>
+                        <td data-label="Created">@RunDisplay.Time(token.CreatedAt)</td>
+                        <td data-label="Last used">@(token.LastUsedAt is null ? "Never" : RunDisplay.Time(token.LastUsedAt))</td>
+                        <td class="actions">
+                            <button class="button-secondary button-danger-text" name="@nameof(RevokeId)" value="@token.Id">Revoke<span class="visually-hidden">@($" {token.Name}")</span></button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </form>
+}
+
+@code {
+    private IReadOnlyList<ApiToken> tokens = [];
+    private string? created;
+    private string? createdName;
+
+    [SupplyParameterFromForm(FormName = "create-token")]
+    private TokenInput? Input { get; set; }
+
+    [SupplyParameterFromForm(FormName = "revoke-token")]
+    private string? RevokeId { get; set; }
+
+    protected override void OnInitialized()
+    {
+        Input ??= new TokenInput();
+        tokens = Tokens.List();
+    }
+
+    private void Create()
+    {
+        createdName = Input!.Name.Trim();
+        created = Tokens.Create(createdName);
+        Input = new TokenInput();
+        tokens = Tokens.List();
+    }
+
+    private void Revoke()
+    {
+        if (RevokeId is not null)
+        {
+            Tokens.Revoke(RevokeId);
+        }
+
+        Navigation.NavigateTo("tokens");
+    }
+}

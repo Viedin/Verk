@@ -1,0 +1,101 @@
+@page "/runs"
+@inject RunStore Runs
+@inject TimeProvider Clock
+
+<PageTitle>Runs · Verk</PageTitle>
+<HeadContent>
+    <link rel="stylesheet" href="@Assets["runs.css"]" />
+    @if (activity?.Refresh ?? runs.Any(run => !run.IsFinished && run.Trigger != RunTrigger.App))
+    {
+        <meta http-equiv="refresh" content="5" />
+    }
+</HeadContent>
+
+<div class="run-history">
+    <PageHeader Title="Runs">
+        <Actions>
+            <nav class="run-switch" aria-label="Run history">
+                @foreach (var (value, label) in Ranges)
+                {
+                    <a href="@RunDisplay.HistoryUrl(value, null, Issues)" aria-current="@(Range == value ? "page" : null)">@label</a>
+                }
+            </nav>
+        </Actions>
+    </PageHeader>
+
+    @if (activity is { Peak: > 0 })
+    {
+        <RunChart Activity="activity" Range="@Range" Selected="selected" IssuesOnly="Issues" />
+    }
+
+    @if (activity?.Peak == 0)
+    {
+        <p class="activity-empty">No runs in this period. <a href="@RunDisplay.HistoryUrl("recent", null, Issues)">See all dates</a></p>
+    }
+    else
+    {
+        <div class="history-heading">
+            <h2>@(selected is null ? "Recent runs" : $"{selected.Title} UTC")</h2>
+            @if (selected is not null)
+            {
+                <a href="@RunDisplay.HistoryUrl(Range, null, Issues)">Clear selection</a>
+            }
+            <nav aria-label="Filter runs" class="run-switch">
+                <a href="@RunDisplay.HistoryUrl(Range, selected, false)" aria-current="@(!Issues ? "page" : null)">All</a>
+                <a href="@RunDisplay.HistoryUrl(Range, selected, true)" aria-current="@(Issues ? "page" : null)">Issues</a>
+            </nav>
+        </div>
+
+        @if (runs.Count == 0)
+        {
+            @if (Issues)
+            {
+                <p class="activity-empty">No issues found. <a href="@RunDisplay.HistoryUrl(Range, selected, false)">Show all runs</a></p>
+            }
+            else
+            {
+                <p class="activity-empty">No runs yet. Start one from <a href="jobs">Jobs</a> or the <a href="library">Library</a>.</p>
+            }
+        }
+        else
+        {
+            <RunTable Runs="runs" UseUtc="true" />
+            @if (more)
+            {
+                <p class="muted small">Showing the latest @Limit matching runs.</p>
+            }
+        }
+    }
+</div>
+
+@code {
+    private const int Limit = 50;
+    private static readonly (string Value, string Label)[] Ranges =
+        [("24h", "24 hours"), ("7d", "7 days"), ("30d", "30 days"), ("recent", "All dates")];
+
+    [SupplyParameterFromQuery(Name = "range")]
+    private string? RequestedRange { get; set; }
+    [SupplyParameterFromQuery(Name = "at")]
+    private string? At { get; set; }
+    [SupplyParameterFromQuery(Name = "issues")]
+    private bool Issues { get; set; }
+
+    private string Range => RequestedRange is "24h" or "30d" or "recent" ? RequestedRange : "7d";
+    private RunActivity? activity;
+    private RunPeriod? selected;
+    private IReadOnlyList<Run> runs = [];
+    private bool more;
+
+    protected override void OnInitialized()
+    {
+        if (Range != "recent")
+        {
+            activity = Runs.Activity(Clock.GetUtcNow(), Range);
+            selected = activity.Periods.FirstOrDefault(period => period.Key == At && period.Total > 0);
+        }
+
+        var matches = Runs.List(Limit + 1, selected ?? activity?.Window, Issues);
+        more = matches.Count > Limit;
+        runs = more ? matches.Take(Limit).ToArray() : matches;
+    }
+}

@@ -1,0 +1,137 @@
+@inject AppManager Apps
+@inject RunLauncher Launcher
+@inject NavigationManager Navigation
+@inject IOptions<VerkOptions> Options
+
+<article class="library-card" aria-label="@Item.Title">
+    <div class="library-cover">
+        <div class="library-picture" inert>
+            @if (List)
+            {
+                <DeskIcon Name="@(Item.Job.IsApp ? "window" : "file-chart")" />
+            }
+            else if (Item.App?.Url is { } address && Item.HasAppWidget && Options.Value.CanEmbedApps(Navigation.BaseUri))
+            {
+                <AppWidget Title="@Item.Title" Address="@address" />
+            }
+            else if (Item.Preview?.Widget is { } widget)
+            {
+                <WidgetView Title="@Item.Title" Widget="widget" />
+            }
+            else
+            {
+                <div class="app-cover">
+                    <span>@Item.Title[..1].ToUpperInvariant()</span>
+                    @Item.Job.Current.Kind
+                </div>
+            }
+        </div>
+        <a class="library-open" href="@Item.Url" tabindex="-1" aria-hidden="true">
+            <DeskIcon Name="arrow-right-up" />
+        </a>
+    </div>
+    <div class="library-caption">
+        <div class="library-name">
+            <h2><a href="@Item.Url" title="@Item.Title">@Item.Title</a></h2>
+            <LibraryStatus Item="Item" />
+        </div>
+        @if (Item.Job.Deployed is not null)
+        {
+            <PinButton JobId="@Item.Job.Id" Pinned="Pinned" IconOnly="true" ReturnTo="@ReturnTo" />
+            <details name="library-actions">
+                <summary title="Actions for @Item.Title">
+                    <DeskIcon Name="more" />
+                    <span class="visually-hidden">Actions for @Item.Title</span>
+                </summary>
+                <div class="library-menu">
+                    <a href="@Item.ManageUrl">Manage @Item.Job.Current.Kind.ToLowerInvariant()<span class="visually-hidden">@($" {Item.Job.Id}")</span></a>
+                    @if (Item.Publication is { } publication)
+                    {
+                        <a href="runs/@publication.LastRun.Id">Latest run<span class="visually-hidden">@($" for {Item.Job.Id}")</span></a>
+                    }
+                    else
+                    {
+                        <a href="@(Item.ManageUrl + "#runs")">Run history<span class="visually-hidden">@($" for {Item.Job.Id}")</span></a>
+                    }
+                    <EditForm Model="Input" FormName="@($"library-{Item.Job.Id}")" OnSubmit="ApplyAsync">
+                        <button type="submit" name="Input.Action" value="@Action.Command">
+                            @Action.Label<span class="visually-hidden">@($" {Item.Job.Id}")</span>
+                        </button>
+                    </EditForm>
+                </div>
+            </details>
+        }
+    </div>
+    @if (problem is not null)
+    {
+        <p class="alert" role="alert">@problem</p>
+    }
+</article>
+
+@code {
+    [Parameter, EditorRequired]
+    public LibraryItem Item { get; set; } = null!;
+
+    [Parameter]
+    public bool Pinned { get; set; }
+
+    [Parameter]
+    public bool List { get; set; }
+
+    [Parameter, EditorRequired]
+    public string ReturnTo { get; set; } = "";
+
+    [SupplyParameterFromForm]
+    private LibraryInput? Input { get; set; }
+
+    private string? problem;
+    private (string Command, string Label) Action => Item.App?.Status switch
+    {
+        "Running" or "Starting" => ("stop", "Stop app"),
+        null => ("run", Item.RefreshFailed ? "Retry refresh" : "Run now"),
+        _ => ("start", "Start app"),
+    };
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task ApplyAsync()
+    {
+        if (Input?.Action != Action.Command)
+        {
+            problem = "The status changed. Review the current action and try again.";
+            return;
+        }
+
+        var id = Item.Job.Id;
+        if (Item.Job.Current.IsWidget)
+        {
+            if (Launcher.TryRun(id, out var run, out problem))
+            {
+                Navigation.NavigateTo($"runs/{run.Id}");
+            }
+            return;
+        }
+
+        try
+        {
+            if (Input.Action == "stop")
+            {
+                await Apps.StopAsync(id);
+            }
+            else
+            {
+                await Apps.StartAsync(id);
+            }
+            Navigation.NavigateTo(ReturnTo);
+        }
+        catch (ApiProblem exception)
+        {
+            problem = exception.Explanation;
+        }
+    }
+
+    private sealed class LibraryInput
+    {
+        public string? Action { get; set; }
+    }
+}

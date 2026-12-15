@@ -1,0 +1,28 @@
+<span class="version-tags">
+    @if (!ChangingType)
+    {
+        <span class="chip">@Job.Latest.Kind</span>
+    }
+    @if (Job.Deployed is { } deployed)
+    {
+        <span class="chip chip-success">Deployed @Label(deployed)</span>
+    }
+    else
+    {
+        <span class="chip">Not deployed</span>
+    }
+    @if (Job.Draft is { } draft)
+    {
+        <span class="chip chip-accent">Draft @Label(draft)</span>
+    }
+</span>
+
+@code {
+    [Parameter, EditorRequired]
+    public required JobSummary Job { get; set; }
+
+    private bool ChangingType => Job.Deployed is { } deployed && deployed.Kind != Job.Latest.Kind;
+
+    private string Label(JobVersion version) =>
+        ChangingType ? $"{version.Kind.ToLowerInvariant()} v{version.Number}" : $"v{version.Number}";
+}

@@ -1,0 +1,52 @@
+@inject JobSchedule Schedule
+
+<div class="library-status">
+    @if (Item.App is { } app)
+    {
+        <span class="app-state" data-state="@app.Status">@app.Status</span>
+    }
+    else if (Item.Publication is { FirstSnapshotStatus: { } status } first)
+    {
+        <a class="@(Item.RefreshFailed ? "refresh-failed" : null)" href="runs/@first.LastRun.Id">
+            <DeskIcon Name="@(Item.RefreshFailed ? "alert" : "clock")" />@status
+        </a>
+    }
+    else if (Item.Report?.NewerRun is { } newer)
+    {
+        <a class="@(Item.RefreshFailed ? "refresh-failed" : null)" href="runs/@newer.Id"
+           title="Showing the last published edition">
+            <DeskIcon Name="@(Item.RefreshFailed ? "alert" : "clock")" />
+            @(Item.RefreshFailed ? "Refresh failed" : newer.IsFinished ? "No new edition" : "Updating")
+        </a>
+    }
+    else if (Item.Report is { } report)
+    {
+        @if (Item.Job.Deployed?.Schedule is { } cron && !JobSchedule.IsValid(cron))
+        {
+            <span><DeskIcon Name="alert" />Invalid schedule</span>
+        }
+        else if (Item.Job.Deployed?.Schedule is not null)
+        {
+            <span title="Next run in @Schedule.TimeZone.Id">
+                <DeskIcon Name="clock" />Next @Schedule.Describe(Schedule.Next(Item.Job.Deployed))
+            </span>
+        }
+        else
+        {
+            <span title="Published @RunDisplay.Time(report.Run.FinishedAt)"><DeskIcon Name="check" />Published</span>
+        }
+    }
+    else if (Item.Job.Deployed is not null)
+    {
+        <span><DeskIcon Name="clock" />Waiting for first snapshot</span>
+    }
+    @if (Item.Job.Draft is { } draft)
+    {
+        <span class="draft">@(Item.Job.Deployed is null ? "Review draft" : $"Draft v{draft.Number}")</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public LibraryItem Item { get; set; } = null!;
+}

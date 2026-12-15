@@ -1,0 +1,85 @@
+@page "/jobs/new"
+@using System.ComponentModel.DataAnnotations
+@inject JobStore Jobs
+@inject NavigationManager Navigation
+
+<PageTitle>New job · Verk</PageTitle>
+
+<PageHeader Title="New job">
+    Upload a single C# file to run a task or publish a report. See the <a href="@JobGuide.FileName" download>job guide</a>
+    for examples. To create a <a href="start#widget-heading">Razor widget</a> or app, use the <a href="start#apps">CLI or MCP</a>.
+</PageHeader>
+
+@if (problem is not null)
+{
+    <p class="alert" role="alert">@problem</p>
+}
+
+<EditForm Model="Input" FormName="new-job" OnValidSubmit="UploadAsync" enctype="multipart/form-data" class="card stack">
+    <DataAnnotationsValidator />
+    <div class="field">
+        <label for="job-name">Job name</label>
+        <InputText id="job-name" @bind-Value="Input!.Name" autocomplete="off" aria-describedby="job-name-hint" />
+        <span id="job-name-hint" class="hint">Use letters, digits, <code>.</code>, <code>-</code> and <code>_</code>. Leave this empty to use the file name without <code>.cs</code>.</span>
+    </div>
+    <div class="field">
+        <label for="new-code">Paste the C# code</label>
+        <textarea id="new-code" name="Input.Code" class="code-input" rows="14" spellcheck="false" autocomplete="off">@Input.Code</textarea>
+    </div>
+    <div class="field">
+        <label for="new-file">…or choose a <code>.cs</code> file</label>
+        <input id="new-file" type="file" name="Input.File" accept=".cs,text/plain" />
+    </div>
+    <ValidationSummary />
+    <div class="form-actions">
+        <button type="submit">Upload draft</button>
+        <a class="button button-secondary" href="jobs">Cancel</a>
+    </div>
+</EditForm>
+
+@code {
+    private string? problem;
+
+    [SupplyParameterFromForm(FormName = "new-job")]
+    private NewJobInput? Input { get; set; }
+
+    protected override void OnInitialized() => Input ??= new();
+
+    private async Task UploadAsync()
+    {
+        var (source, readProblem) = await JobSource.ReadAsync(Input!.Code, Input.File);
+        var name = Input.Name?.Trim() ?? "";
+        if (name.Length == 0 && Input.File is { } file)
+        {
+            name = Path.GetFileNameWithoutExtension(file.FileName);
+        }
+
+        problem = (name, source) switch
+        {
+            (_, null) => readProblem,
+            ("", _) => "Enter a job name.",
+            _ when !KeyName.IsValid(name) => $"'{name}' isn't a valid name. {KeyName.Rule} Enter another name.",
+            _ => null,
+        };
+
+        if (problem is null && source is not null)
+        {
+            if (!Jobs.TryCreateJob(name, source))
+            {
+                problem = $"A job or app named '{name}' already exists. Choose a different name.";
+                return;
+            }
+            Navigation.NavigateTo(JobSummary.ManagePath(name, isApp: false));
+        }
+    }
+
+    private sealed class NewJobInput
+    {
+        [RegularExpression(KeyName.Pattern, ErrorMessage = KeyName.Rule)]
+        public string? Name { get; set; }
+
+        public string? Code { get; set; }
+
+        public IFormFile? File { get; set; }
+    }
+}

@@ -1,0 +1,44 @@
+<Project>
+  <PropertyGroup>
+    <!-- File-based apps default to AOT, which turns off the reflection-based System.Text.Json that SetResultAsync and the state methods use. -->
+    <PublishAot>false</PublishAot>
+  </PropertyGroup>
+
+  <!-- Hosted programs already have a Web SDK project. Only extend local Run.cs builds. -->
+  <PropertyGroup Condition="'$(FileBasedProgram)' == 'true'
+      and '$([System.IO.Path]::GetFileName(`$(EntryPointFilePath)`))' == 'Run.cs'
+      and '$(UsingMicrosoftNETSdkRazor)' != 'true'">
+    <_VerkRazorKind Condition="Exists('Widget.razor')">Widget</_VerkRazorKind>
+    <_VerkRazorKind Condition="Exists('Pages/Home.razor')">App</_VerkRazorKind>
+  </PropertyGroup>
+
+  <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk.Razor" Condition="'$(_VerkRazorKind)' != ''" />
+  <PropertyGroup Condition="'$(_VerkRazorKind)' != ''">
+    <RootNamespace>VerkApp</RootNamespace>
+    <EnableDefaultRazorComponentItems>false</EnableDefaultRazorComponentItems>
+    <EnableDefaultRazorGenerateItems>false</EnableDefaultRazorGenerateItems>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_VerkRazorKind)' != ''">
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Using Include="VerkApp" />
+    <Using Include="Microsoft.Extensions.DependencyInjection" />
+    <Using Include="Microsoft.Extensions.Logging" />
+    <RazorComponent Include="$(MSBuildThisFileDirectory)_Imports.razor" Link="_Imports.razor" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_VerkRazorKind)' == 'Widget'">
+    <Compile Include="$(MSBuildThisFileDirectory)Widget.razor.cs" />
+    <RazorComponent Include="Widget.razor" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(_VerkRazorKind)' == 'App'">
+    <Using Include="Microsoft.AspNetCore.Builder" />
+    <Using Include="Microsoft.AspNetCore.Hosting" />
+    <Using Include="Microsoft.AspNetCore.Http" />
+    <Using Include="Microsoft.AspNetCore.Routing" />
+    <Using Include="Microsoft.Extensions.Configuration" />
+    <Using Include="Microsoft.Extensions.Hosting" />
+    <RazorComponent Include="$(MSBuildThisFileDirectory)App.razor" Link="App.razor" />
+    <RazorComponent Include="Pages/*.razor" />
+    <RuntimeHostConfigurationOption Include="Microsoft.AspNetCore.Components.Endpoints.NavigationManager.DisableThrowNavigationException" Value="true" />
+  </ItemGroup>
+  <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk.Razor" Condition="'$(_VerkRazorKind)' != ''" />
+</Project>

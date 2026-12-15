@@ -1,0 +1,16 @@
+@if (Version.Inputs.Credentials.Count == 0 && Version.Inputs.Variables.Count == 0)
+{
+    <p class="muted">Uses no credentials or variables.</p>
+}
+else
+{
+    <div class="key-usage">
+        <KeyTags Keys="Version.Inputs.Credentials" IsCredential="true" />
+        <KeyTags Keys="Version.Inputs.Variables" />
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public required JobVersion Version { get; set; }
+}
