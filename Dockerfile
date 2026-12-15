@@ -1,7 +1,7 @@
-FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 COPY . .
-RUN dotnet publish Verk.Host --configuration Release --output /app
+RUN dotnet publish Verk.Host --configuration Release --output /app -p:UseAppHost=false
 
 FROM docker:cli AS docker-cli
 

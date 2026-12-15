@@ -2,7 +2,7 @@
 
 **Run C# jobs, Razor widgets, and small web apps on your own machine.** Verk gives you a dashboard for testing, scheduling, and deploying them. Each program runs in its own Docker container.
 
-Start with [a single C# file](#publish-your-first-report) or build a dashboard of your own. In this example, **My desk** brings together five scheduled Razor widgets and a live coffee counter that saves each cup in SQLite.
+[Start Verk with Docker Compose](#quick-start) and [publish your first report](#publish-your-first-report) from a single C# file. In this example, **My desk** brings together five scheduled Razor widgets and a live coffee counter that saves each cup in SQLite.
 
 ![My desk with Stockholm weather, today’s agenda, an interactive coffee counter, site traffic, time tracking, and service health](docs/my-desk.png)
 
@@ -23,18 +23,40 @@ Verk keeps drafts separate from deployed versions and checks that the exact sour
 
 ## Quick start
 
-Install the **.NET 11 SDK** specified in [global.json](global.json) and start **Docker** with Linux containers enabled.
+With **Docker Compose** and Linux containers running locally, download [compose.yaml](compose.yaml) and start Verk. The image includes .NET.
+
+```sh
+mkdir verk-host && cd verk-host
+curl -fsSLO https://raw.githubusercontent.com/Viedin/Verk/main/compose.yaml
+docker compose up -d
+```
+
+Open [the dashboard](http://127.0.0.1:5080) and [publish your first report](#publish-your-first-report). The first test takes longer because Verk builds its worker image.
+
+> [!IMPORTANT]
+> Keep the dashboard on loopback. It has no sign-in, and anyone with access can run code that uses stored credentials. The Verk host has full control of Docker through `/var/run/docker.sock`. Workers never receive the socket. Read the [hosting guide](docs/guide.md#hosting-for-your-team) before sharing access.
+
+Run Compose commands from the same directory so workers can find their files.
+
+- **Update** with `docker compose pull && docker compose up -d`.
+- **Stop** with `docker compose down`. This keeps the database in `verk_data` and the [master key](docs/guide.md#the-master-key) in `verk_keys`. **Adding `-v` deletes both volumes.**
+- **Set the schedule time zone** by adding `VERK_TIME_ZONE=Europe/Stockholm` to `.env` and running `docker compose up -d` again. The default is UTC.
+
+<details>
+<summary>Run from source</summary>
+
+With Docker running, clone the repository and build the image locally.
 
 ```sh
 git clone https://github.com/Viedin/Verk.git
 cd Verk
-dotnet run --project Verk.Host
+docker build -t verk:local .
+VERK_IMAGE=verk:local docker compose up -d
 ```
 
-Open [the dashboard](http://127.0.0.1:5080). The first test builds the worker image, so it takes longer than subsequent runs.
+For development, you can also install the .NET 11 SDK specified in [global.json](global.json) and run `dotnet run --project Verk.Host` from the checkout. This uses the same [dashboard URL](http://127.0.0.1:5080) and separate local storage.
 
-> [!IMPORTANT]
-> Keep the dashboard on loopback. It has no built-in sign-in, and anyone with access can run code that uses stored credentials. Tests can also call external services. Read the [hosting guide](docs/guide.md#hosting-for-your-team) before sharing access.
+</details>
 
 ### Publish your first report
 
@@ -69,14 +91,15 @@ To schedule a job for Mondays at 08:00 in the host’s time zone, add `// verk: 
 
 ## Work from the terminal
 
-The host build produces the CLI package locally. In a second terminal at the repository root, install it and sign in with a token from **Settings → Access tokens**.
+Install the .NET 11 SDK. From the Compose directory, copy the packages from the running host, install the CLI and sign in with a token from **Settings → Access tokens**.
 
 ```sh
-dotnet tool install --global Verk.Cli --source ./artifacts/packages
+docker compose cp verk:/app/packages ./packages
+dotnet tool install --global Verk.Cli --source ./packages
 verk login http://127.0.0.1:5080
 ```
 
-Create a workspace outside the checkout and try the generated SQLite counter.
+Create a separate workspace and try the generated SQLite counter.
 
 ```sh
 mkdir ../verk-workspace

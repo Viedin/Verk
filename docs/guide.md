@@ -17,8 +17,8 @@ For a new single-file job, you can also paste or upload C# in **Jobs → New job
 
 ## Requirements
 
-- .NET 11 SDK (pinned in `global.json`)
-- Docker (OrbStack, Docker Desktop or Colima), running
+- For the [Compose quick start](../README.md#quick-start), use a local Docker engine with Linux containers, Docker Compose and a socket at `/var/run/docker.sock`. Run Compose from the directory containing `compose.yaml`. Verk shares `$PWD/work` with Docker so both see each run at the same absolute path.
+- Install the .NET 11 SDK (pinned in `global.json`) to use the CLI, build jobs locally or run the host with `dotnet run`. The host still needs Docker to run jobs.
 
 ## Moving from Kvarn
 
@@ -30,7 +30,7 @@ For a new single-file job, you can also paste or upload C# in **Jobs → New job
 
 ## From a terminal
 
-1. Install the `verk` command. For a local checkout, start the host as described in the [quick start](../README.md#quick-start). In a second terminal at the repository root, install from the package directory created by the build.
+1. Install the `verk` command. For Compose, [copy the packages from the running container](../README.md#work-from-the-terminal). If you started Verk with `dotnet run --project Verk.Host`, install from the package directory created by the build at the repository root.
 
    ```bash
    dotnet tool install --global Verk.Cli --source ./artifacts/packages
@@ -218,7 +218,7 @@ Verk saves the database (up to 32 MB per app) into `kvarn.db` when you stop or r
 
 What's different from `dotnet run`:
 
-- **The host starts job and app containers through your Docker socket**, mounted into its container. That gives it full control of Docker, so use this for development only. Job and app containers never get the socket.
+- **The host starts job and app containers through your Docker socket**, just like the [Compose quick start](../README.md#quick-start). That gives the host full control of Docker. Use only a trusted host image. Job and app containers never get the socket.
 - **Run workspaces live in `/tmp/verk-dev/work`**, mounted at the same path inside the host's container, because Docker mounts a run's workspace by its path on your machine.
 - **Data, the master key and tokens live in Docker volumes** (`verk-dev_data` and `verk-dev_keys`), apart from `data/kvarn.db`. `docker compose -f dev/compose.yaml down -v` deletes them.
 - **Schedules use UTC** unless you set `VERK_TIME_ZONE`, for example `VERK_TIME_ZONE=Europe/Stockholm docker compose -f dev/compose.yaml up`.
@@ -246,6 +246,7 @@ Verk.Host/                      dashboard, API, MCP server, run queue and Docker
   Features/Settings/            host-wide settings such as the mail server, Settings page
   Migrations/                   EF Core migrations for kvarn.db
 Dockerfile                      the host's image with the published host and Docker CLI
+compose.yaml                    local self-hosting with the published image
 dev/                            development notes and the HTTPS setup with Docker Compose and Caddy
 artifacts/packages/             git-ignored; the packages the host build makes
 data/                           git-ignored

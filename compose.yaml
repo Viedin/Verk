@@ -1,0 +1,25 @@
+name: verk
+
+services:
+  verk:
+    image: ${VERK_IMAGE:-ghcr.io/viedin/verk:latest}
+    restart: unless-stopped
+    stop_grace_period: 1m
+    ports:
+      - "127.0.0.1:5080:8080"
+    environment:
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Verk__DataPath: /data
+      Verk__MasterKeyPath: /keys/master.key
+      Verk__WorkPath: ${PWD:?Run Compose from the Verk directory}/work
+      Verk__TimeZone: ${VERK_TIME_ZONE:-UTC}
+    volumes:
+      - data:/data
+      - keys:/keys
+      - /var/run/docker.sock:/var/run/docker.sock
+      # The Docker daemon resolves worker bind mounts on the host at the same path.
+      - ${PWD}/work:${PWD}/work
+
+volumes:
+  data:
+  keys:

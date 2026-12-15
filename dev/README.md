@@ -6,6 +6,12 @@ From the repository root, run `dotnet build Verk.slnx` to pack the client and CL
 
 Run `dotnet test Verk.slnx` without Docker. [TestHost](../Verk.Host.Tests/TestHost.cs) provides a temporary SQLite database, workspaces, a controllable clock and a fake `IWorkerRuntime`. Use the [manual checks](#manual-checks) for real workers or the [HTTPS setup](../docs/guide.md#run-it-in-docker-with-https-development) for Caddy and the NuGet feed.
 
+## Publishing the host image
+
+[GitHub Actions](../.github/workflows/ci.yml) checks pull requests and pushes to `main`. After the checks pass on `main`, it publishes the Linux AMD64 and ARM64 host image to `ghcr.io/viedin/verk` with both `latest` and the full commit SHA as tags. After the first publish, [set the package visibility to public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility) so the [quick start](../README.md#quick-start) works without a registry login.
+
+To pin a build, put `VERK_IMAGE=ghcr.io/viedin/verk:<commit-sha>` in the Compose directory's `.env` file and run `docker compose up -d`. The host still builds its own worker image on demand.
+
 ## Dashboard forms
 
 Follow [CredentialsPage.razor](../Verk.Host/Features/Credentials/CredentialsPage.razor) for a named `EditForm` with a `SettingInput` model.
