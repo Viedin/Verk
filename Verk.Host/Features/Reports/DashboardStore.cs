@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Verk.Host.Features.Reports;
 
-public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
+public sealed partial class DashboardStore(IDbContextFactory<VerkDbContext> databases)
 {
     private const string Cookie = "verk-dashboard";
 
@@ -15,14 +15,14 @@ public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
             (version.PagesJson != null || version.WidgetSource != null));
     }
 
-    private static IQueryable<DashboardPin> OrderedPins(VerkDbContext database, string browser)
+    private static IQueryable<DashboardPin> OrderedPins(VerkDbContext database, string browser, string deskId)
     {
         var eligible = DeskVersions(database).Select(version => version.JobId);
-        return database.DashboardPins.Where(pin => pin.BrowserId == browser && eligible.Contains(pin.JobId))
+        return database.DashboardPins.Where(pin => pin.BrowserId == browser && pin.DeskId == deskId && eligible.Contains(pin.JobId))
             .OrderBy(pin => pin.Position).ThenBy(pin => pin.JobId);
     }
 
-    public string[] Order(HttpContext context)
+    public string[] Order(HttpContext context, string deskId = DashboardDesk.Home)
     {
         if (BrowserId(context) is not { } browser)
         {
@@ -30,10 +30,10 @@ public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
         }
 
         using var database = databases.CreateDbContext();
-        return OrderedPins(database, browser).Select(pin => pin.JobId).ToArray();
+        return OrderedPins(database, browser, deskId).Select(pin => pin.JobId).ToArray();
     }
 
-    public DashboardTile[] Layout(HttpContext context)
+    public DashboardTile[] Layout(HttpContext context, string deskId = DashboardDesk.Home)
     {
         if (BrowserId(context) is not { } browser)
         {
@@ -41,12 +41,12 @@ public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
         }
 
         using var database = databases.CreateDbContext();
-        return OrderedPins(database, browser)
+        return OrderedPins(database, browser, deskId)
             .Select(pin => new DashboardTile(pin.JobId, pin.Width, pin.Height, false, pin.Column, pin.Row))
             .ToArray();
     }
 
-    public bool SaveLayout(HttpContext context, IReadOnlyList<DashboardTile> layout)
+    public bool SaveLayout(HttpContext context, IReadOnlyList<DashboardTile> layout, string deskId = DashboardDesk.Home)
     {
         if (layout is not { Count: > 0 } || BrowserId(context) is not { } browser)
         {
@@ -55,7 +55,7 @@ public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
 
         using var database = databases.CreateDbContext();
         using var transaction = database.Database.BeginTransaction();
-        var pins = OrderedPins(database, browser).ToDictionary(pin => pin.JobId);
+        var pins = OrderedPins(database, browser, deskId).ToDictionary(pin => pin.JobId);
         if (pins.Count != layout.Count)
         {
             return false;
@@ -123,7 +123,7 @@ public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
         return true;
     }
 
-    public void Swap(HttpContext context, string first, string second)
+    public void Swap(HttpContext context, string first, string second, string deskId = DashboardDesk.Home)
     {
         if (first == second || BrowserId(context) is not { } browser)
         {
@@ -132,7 +132,7 @@ public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
 
         using var database = databases.CreateDbContext();
         using var transaction = database.Database.BeginTransaction();
-        var pins = OrderedPins(database, browser).ToList();
+        var pins = OrderedPins(database, browser, deskId).ToList();
         var a = pins.FindIndex(pin => pin.JobId == first);
         var b = pins.FindIndex(pin => pin.JobId == second);
         if (a < 0 || b < 0)
@@ -196,16 +196,16 @@ public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
             .Select(version => version.JobId).ToHashSet();
     }
 
-    public IReadOnlySet<string> Pins(HttpContext context) => Order(context).ToHashSet();
+    public IReadOnlySet<string> Pins(HttpContext context) => Order(context, CurrentDesk(context).Id).ToHashSet();
 
-    public void SetPinned(HttpContext context, string jobId, bool pinned)
+    public void SetPinned(HttpContext context, string jobId, bool pinned, string deskId = DashboardDesk.Home)
     {
         KeyName.Require(jobId);
         using var database = databases.CreateDbContext();
         if (!pinned)
         {
             var owner = BrowserId(context);
-            database.DashboardPins.Where(pin => pin.BrowserId == owner && pin.JobId == jobId).ExecuteDelete();
+            database.DashboardPins.Where(pin => pin.BrowserId == owner && pin.DeskId == deskId && pin.JobId == jobId).ExecuteDelete();
             return;
         }
 
@@ -216,10 +216,16 @@ public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
         }
 
         var browser = EnsureBrowserId(context);
-        if (!database.DashboardPins.Any(pin => pin.BrowserId == browser && pin.JobId == jobId))
+        if (deskId != DashboardDesk.Home && database.DashboardDesks.Find(browser, deskId) is null)
         {
-            var last = database.DashboardPins.Where(pin => pin.BrowserId == browser).Max(pin => (int?)pin.Position);
-            database.DashboardPins.Add(new DashboardPin(browser, jobId) { Position = (last ?? -1) + 1 });
+            return;
+        }
+
+        var pins = database.DashboardPins.Where(pin => pin.BrowserId == browser && pin.DeskId == deskId);
+        if (!pins.Any(pin => pin.JobId == jobId))
+        {
+            var last = pins.Max(pin => (int?)pin.Position);
+            database.DashboardPins.Add(new DashboardPin(browser, deskId, jobId) { Position = (last ?? -1) + 1 });
             database.SaveChanges();
         }
         transaction.Commit();
@@ -234,7 +240,12 @@ public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
 
         var id = Guid.NewGuid().ToString("N");
         context.Items[Cookie] = id;
-        context.Response.Cookies.Append(Cookie, id, new CookieOptions
+        SetCookie(context, Cookie, id);
+        return id;
+    }
+
+    private static void SetCookie(HttpContext context, string name, string value) =>
+        context.Response.Cookies.Append(name, value, new CookieOptions
         {
             HttpOnly = true,
             Secure = context.Request.IsHttps,
@@ -242,8 +253,6 @@ public sealed class DashboardStore(IDbContextFactory<VerkDbContext> databases)
             IsEssential = true,
             MaxAge = TimeSpan.FromDays(365),
         });
-        return id;
-    }
 
     private static string? BrowserId(HttpContext context) =>
         context.Items[Cookie] as string ??

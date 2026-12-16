@@ -120,6 +120,49 @@ public sealed class ReportTests
     }
 
     [Fact]
+    public async Task CopyingADeskKeepsItsLayoutAndEditsOnlyAffectTheCopy()
+    {
+        await using var host = new TestHost();
+        var dashboard = host.Dashboard;
+        var browser = PinApps(host, "Counter", "Notes");
+        DashboardTile[] original = [new("Notes", 4, 2, Column: 3, Row: 2), new("Counter", 6, 3)];
+        Assert.True(dashboard.SaveLayout(browser, original));
+
+        var copy = dashboard.SaveDesk(browser, " Focus ", null, DashboardDesk.Home);
+        Assert.Equal("Focus", copy.Name);
+        Assert.Equal(original, dashboard.Layout(browser, copy.Id));
+        dashboard.Swap(browser, "Counter", "Notes", copy.Id);
+        Assert.Equal(["Counter", "Notes"], dashboard.Order(browser, copy.Id));
+        dashboard.SetPinned(browser, "Counter", false, copy.Id);
+        Assert.True(dashboard.SaveLayout(browser, [new("Notes", 12, 1)], copy.Id));
+        Assert.Equal(new DashboardTile("Notes", 12, 1), Assert.Single(dashboard.Layout(browser, copy.Id)));
+        Assert.Equal(original, dashboard.Layout(browser));
+    }
+
+    [Fact]
+    public async Task DeskNamesAndPinsAreScopedToTheBrowser()
+    {
+        await using var host = new TestHost();
+        var dashboard = host.Dashboard;
+        var first = PinApps(host, "Clock");
+        var desk = dashboard.SaveDesk(first, "Work", null, DashboardDesk.Home);
+        var other = new DefaultHttpContext();
+        var blank = dashboard.SaveDesk(other, "Work", null, null);
+        Assert.Empty(dashboard.Layout(other, blank.Id));
+        Assert.Equal(DashboardDesk.Home, dashboard.OpenDesk(other, desk.Id).Id);
+        dashboard.SetPinned(other, "Clock", true, desk.Id);
+        Assert.Empty(dashboard.Layout(other, desk.Id));
+        Assert.Throws<ApiProblem>(() => dashboard.SaveDesk(other, "Copy", null, desk.Id));
+        Assert.Throws<ApiProblem>(() => dashboard.SaveDesk(other, "Changed", desk.Id, null));
+        Assert.Throws<ApiProblem>(() => dashboard.SaveDesk(other, " work ", null, null));
+        Assert.Throws<ApiProblem>(() => dashboard.SaveDesk(other, "  ", null, null));
+        Assert.Throws<ApiProblem>(() => dashboard.SaveDesk(other, new string('a', 33), null, null));
+        Assert.Equal(["My desk", "Work"], dashboard.Desks(other).Select(d => d.Name));
+        Assert.Equal("Work", dashboard.OpenDesk(first, desk.Id).Name);
+        Assert.Equal("Clock", Assert.Single(dashboard.Pins(first)));
+    }
+
+    [Fact]
     public async Task DashboardPinsBelongToOneBrowserAndDisappearOnWidgetDeletion()
     {
         await using var host = new TestHost();

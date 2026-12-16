@@ -14,7 +14,7 @@
 | [Widget](docs/guide.md#razor-widgets) | `Run.cs` and `Widget.razor` | Refresh a status tile every 15 minutes. The worker exits after rendering it. |
 | [App](docs/guide.md#apps-with-custom-pages) | `Run.cs` and `Pages/*.razor` | Run an internal tool with forms and its own SQLite database. |
 
-Verk keeps drafts separate from deployed versions and checks that the exact source passed a test before deployment. Open **Library** to preview apps and widgets and pin them to **My desk**. In **Runs**, select a day and filter by **Issues** to investigate failures.
+Verk keeps drafts separate from deployed versions and checks that the exact source passed a test before deployment. Open **Library** to preview apps and widgets and pin them to the selected desk. Under **Desks**, choose **New desk** to start empty or copy an existing layout. In **Runs**, select a day and filter by **Issues** to investigate failures.
 
 <p align="center">
   <a href="docs/library.png"><img src="docs/library.png" width="49%" alt="Library showing a running app and the next refresh time for each widget"></a>

@@ -56,11 +56,11 @@
             <div class="desk-overlay">
                 @if (id == Move)
                 {
-                    <a class="button" href="./?arrange=true">Selected<span class="visually-hidden">, deselect @title</span></a>
+                    <a class="button" href="@(Desk.Url + "&arrange=true")">Selected<span class="visually-hidden">, deselect @title</span></a>
                 }
                 else if (Move is null)
                 {
-                    <a class="button button-secondary" href="./?arrange=true&move=@Uri.EscapeDataString(id)">Move @title</a>
+                    <a class="button button-secondary" href="@(Desk.Url + "&arrange=true&move=" + Uri.EscapeDataString(id))">Move @title</a>
                 }
                 else
                 {
@@ -91,6 +91,7 @@
 </article>
 
 @code {
+    [Parameter, EditorRequired] public DashboardDesk Desk { get; set; } = null!;
     [Parameter, EditorRequired] public DashboardTile Tile { get; set; } = null!;
     [Parameter] public AppInfo? App { get; set; }
     [Parameter] public PublicationStatus? Publication { get; set; }

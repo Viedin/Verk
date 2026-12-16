@@ -7,7 +7,7 @@ The Verk host at {host} runs C# programs in Docker. Write all the files for the 
 - For a digest, chart or read-only dashboard, **publish a [report](#reports) from a job**. Verk renders it and keeps it available after the job exits.
 - Use a **job** (`invoice-sync.cs`) for work that runs on demand or on a schedule and then finishes.
 
-The **Library** at {host}/library lists apps and Razor widgets. Pin either to **My desk** at {host}/ as soon as it is deployed. Until the first snapshot is ready, the widget shows whether it is waiting, queued, running or failed. Open the latest run to inspect a failure. Single-file jobs and their reports stay under **Jobs** at {host}/jobs, even when they publish inline HTML.
+The **Library** at {host}/library lists apps and Razor widgets. Select a desk at {host}/ and pin either item to it as soon as it is deployed. **New desk** creates a blank desk or copies another desk’s layout. Each browser has its own desks. Until the first snapshot is ready, the widget shows whether it is waiting, queued, running or failed. Open the latest run to inspect a failure. Single-file jobs and their reports stay under **Jobs** at {host}/jobs, even when they publish inline HTML.
 
 ## Job template
 
@@ -219,7 +219,7 @@ public sealed class Counter
 
 ### App widget
 
-Pin a deployed app from **Library** to **My desk**. Its tile opens the home page (`/`) by default. To start with a compact view, add `Pages/Widget.razor` with the route `/widget`. This example links back to the counter's form inside the tile.
+Pin a deployed app from **Library** to **My desk**. Both the Library preview and the desk tile show the home page (`/`) by default. To give both a compact view, add `Pages/Widget.razor` with the route `/widget`. This example links back to the counter's form inside the tile.
 
 ```razor
 @page "/widget"
@@ -231,7 +231,7 @@ Pin a deployed app from **Library** to **My desk**. Its tile opens the home page
 
 Both pages support links and forms within the app on **My desk**. Use relative links and keep redirects within the app. The frame runs on the app's own origin and blocks pop-ups and top-level navigation. If your browser blocks embedded cookies, choose **Edit** and select the tile’s name to open the full app.
 
-Keep each GET safe to repeat. The startup test checks only `/`, so check `/widget` on My desk after deployment. **Library** shows the custom widget as a preview only. **Edit** shows the tile’s name and management link and disables interaction inside the tile.
+Keep each GET safe to repeat. The startup test checks only `/`, so check `/widget` on My desk after deployment. Selecting a preview in **Library** opens the full app. On **My desk**, **Edit** shows the tile’s name and management link and disables interaction inside the tile.
 
 ### Optional SQLite storage
 

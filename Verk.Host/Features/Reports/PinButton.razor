@@ -1,7 +1,8 @@
 @inject DashboardStore Dashboard
 @inject NavigationManager Navigation
 
-<EditForm Model="Input" FormName="@($"pin-{JobId}")" OnSubmit="Save">
+<EditForm Model="Input" FormName="@($"pin-{JobId}")" OnSubmit="Save" action="@(ChildContent is null ? null : Desk.Url)">
+    <input type="hidden" name="Input.DeskId" value="@Desk.Id" />
     <button class="button-secondary pin-button" type="submit" name="Input.Pin" value="@(Pinned ? "false" : "true")"
             title="@(IconOnly ? Label : null)" data-pinned="@(Pinned ? "true" : null)">
         @if (IconOnly)
@@ -34,9 +35,10 @@
     public bool IconOnly { get; set; }
 
     [Parameter]
-    public string ReturnTo { get; set; } = "./";
+    public string? ReturnTo { get; set; }
 
-    private string Label => Pinned ? "Unpin from My desk" : "Pin to My desk";
+    private DashboardDesk Desk => Dashboard.CurrentDesk(Context);
+    private string Label => Pinned ? $"Unpin from {Desk.Name}" : $"Pin to {Desk.Name}";
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
@@ -48,15 +50,17 @@
 
     private void Save()
     {
-        if (Input?.Pin is { } pin)
+        var target = Dashboard.Desks(Context).FirstOrDefault(desk => desk.Id == Input?.DeskId);
+        if (target is not null && Input?.Pin is { } pin)
         {
-            Dashboard.SetPinned(Context, JobId, pin);
+            Dashboard.SetPinned(Context, JobId, pin, target.Id);
         }
-        Navigation.NavigateTo(ReturnTo);
+        Navigation.NavigateTo(ReturnTo ?? target?.Url ?? "./");
     }
 
     private sealed class PinInput
     {
+        public string? DeskId { get; set; }
         public bool? Pin { get; set; }
     }
 }

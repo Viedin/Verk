@@ -1,0 +1,20 @@
+<div class="desk-bar">
+    <nav class="desk-tabs" aria-label="Desks">
+        @foreach (var desk in Desks)
+        {
+            <a href="@desk.Url" aria-current="@(desk.Id == Current.Id ? "page" : null)">
+                <DeskIcon Name="desk" />@desk.Name
+            </a>
+        }
+        <a class="desk-new" href="@(Current.Url + "&manage=new")">
+            <DeskIcon Name="add" />New desk
+        </a>
+    </nav>
+    <div class="desk-actions">@ChildContent</div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DashboardDesk Current { get; set; } = null!;
+    [Parameter, EditorRequired] public DashboardDesk[] Desks { get; set; } = [];
+    [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
+}

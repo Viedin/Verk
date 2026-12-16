@@ -10,9 +10,11 @@
             {
                 <DeskIcon Name="@(Item.Job.IsApp ? "window" : "file-chart")" />
             }
-            else if (Item.App?.Url is { } address && Item.HasAppWidget && Options.Value.CanEmbedApps(Navigation.BaseUri))
+            else if (Item.App?.Url is { } address && Options.Value.CanEmbedApps(Navigation.BaseUri))
             {
-                <AppWidget Title="@Item.Title" Address="@address" />
+                // Home pages may fetch data from their own app API.
+                var home = !Item.HasAppWidget;
+                <AppWidget Title="@Item.Title" Address="@address" Home="home" AllowAppOrigin="home" />
             }
             else if (Item.Preview?.Widget is { } widget)
             {

@@ -4,7 +4,9 @@
 
 ## Dashboard
 
-**My desk** (`/`) is the home page. Manage apps and Razor widgets in the **Library** (`/library`) and pin deployed ones to your desk. **Jobs** (`/jobs`) lists single-file jobs and links to their reports, including any inline HTML widgets. Select a job to inspect its versions, schedule and required settings. Check logs in **Runs** and manage credentials, variables and access tokens under **Settings**.
+**Desks** (`/`) opens the last desk you selected in this browser. You start with **My desk**. Choose **New desk** to start empty or copy another desk’s pins, order and tile sizes. Switch desks using the tabs. Each desk keeps its own layout, while the widgets and apps share their underlying data. To rename a desk, choose **Edit** then **Rename**, or **Rename** directly on an empty desk.
+
+Use **Add** or pin deployed apps and widgets from the **Library** (`/library`) to the selected desk. **Jobs** (`/jobs`) lists single-file jobs and links to their reports, including any inline HTML widgets. Select a job to inspect its versions, schedule and required settings. Check logs in **Runs** and manage credentials, variables and access tokens under **Settings**.
 
 **Runs** lists the latest 50 matching jobs, tests and app sessions below a chart of activity by UTC hour or day. Choose a bar to narrow the list, **Issues** to find failures, or **All dates** to include older runs. Select a name to open the log. **Settings** shows missing credentials and variables, active token counts, worker limits and email setup.
 
@@ -76,7 +78,7 @@ To try a dashboard tile, create the [Razor widget](#razor-widgets) below.
 
 1. Run `verk new DailyOrders --widget`, then `verk run DailyOrders`. Check the preview on the test run page.
 2. Run `verk deploy DailyOrders` and choose **Run now** from its menu in **Library** to publish the first snapshot. Bookmark `/reports/DailyOrders` to see the latest edition.
-3. Choose **Pin to My desk** in the Library or **Add** in **My desk** (`/`). A widget can be pinned before its first successful run. Its tile shows a waiting message until it publishes a snapshot.
+3. Select a tab in **Desks** (`/`) and choose **Add**, or pin the widget from the Library. A widget can be pinned before its first successful run. Its tile shows a waiting message until it publishes a snapshot.
 4. Choose **Edit** in the navigation bar to show each tile’s name, link and settings. The title opens the app or report. The settings icon opens its management page. Controls inside tiles are inactive while you edit. Drag a widget anywhere on the 12-column grid, including into an empty row. You can also select **Move** and click an empty cell, use the arrow keys, or select **Swap here** on another widget. The grid grows as you drag down. **Auto-fit** returns widgets to automatic placement.
 5. Drag the bottom-right corner to resize, or pick a width and number of rows. Wide screens fit up to four widgets across. You can also **Reset size** or **Unpin** a widget.
 6. Choose **Save** to keep positions, sizes and gaps in this browser or **Cancel** to discard changes. Phones stack widgets in a single column.
@@ -183,7 +185,7 @@ Run `dotnet build SharedCounter/Run.cs` to check the app locally. If NuGet cache
 
 - Keep the ASP.NET Core entry point and services in `Run.cs`. Start with `#:package Verk.Client@1.*` and add packages on separate `#:package Name@version` lines. Call `await Job.StartAsync()` once. Verk scans only this file for `job.Credential("key")`, `job.Variable("key")` and email usage.
 - Put `@page "/"` in `Pages/Home.razor`. Add routes such as `@page "/history"` in `Pages/History.razor`, or share components between pages. Use `@inject` for services and named `EditForm` forms for server-side actions. The starter maps `app.MapRazorComponents<App>()` and waits in `await app.RunAsync()`. Leave port selection to Verk.
-- **My desk** loads `/` by default. For a compact view, the starter includes `Pages/Widget.razor` with `@page "/widget"`. Both views support links and forms within the app. The sandbox blocks pop-ups and navigation of the dashboard itself. **Library** shows the custom widget as a preview only. See the [widget example](../Verk.Host/Features/Jobs/JobGuide.md#app-widget).
+- **Library** and **My desk** show the app’s home page (`/`) unless the deployed app includes `Pages/Widget.razor` with `@page "/widget"`. In that case, both show the compact view. Selecting a Library preview opens the full app. On My desk, you can use links and forms inside the tile. The sandbox blocks pop-ups and navigation of the dashboard itself. See the [widget example](../Verk.Host/Features/Jobs/JobGuide.md#app-widget).
 - Include up to 16 files directly under `Pages/`, including `Home.razor`. Use distinct names beginning with an uppercase ASCII letter, with up to 64 ASCII letters, digits or underscores before `.razor`. The combined source limit for the pages is 256 KiB.
 - For an update, reuse the app name and send `Run.cs` and the complete set of Razor pages. The CLI does this automatically when you run `verk run SharedCounter`. With MCP, pass all the files to `test_job`. Deploy only the exact files that passed.
 

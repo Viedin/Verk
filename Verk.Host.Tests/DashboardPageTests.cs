@@ -2,6 +2,7 @@ using System.Text.Json;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using Verk.Host.Components;
+using Verk.Host.Features.Apps;
 using Verk.Host.Features.Jobs;
 using Verk.Host.Features.Runs;
 using Verk.Host.Features.Settings;
@@ -49,6 +50,39 @@ public sealed class DashboardPageTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task LibraryPreviewsTheAppHomePageUnlessAWidgetIsDeployed()
+    {
+        browser.BaseAddress = new("http://127.0.0.1:5080");
+        var jobs = host.Services.GetRequiredService<JobStore>();
+        var runs = host.Services.GetRequiredService<RunStore>();
+        var apps = host.Services.GetRequiredService<AppManager>();
+        var pages = new Dictionary<string, string> { ["Home.razor"] = "@page \"/\"" };
+
+        async Task<IElement> DeployAndPreview()
+        {
+            var version = jobs.Upload("Counter", "await app.RunAsync();", pages);
+            runs.Save(runs.Create(version, RunTrigger.Test).Start().Finish(RunStatus.Succeeded));
+            await apps.DeployAsync("Counter", version.Id);
+            var library = await Get("/library");
+            return Assert.Single(library.QuerySelectorAll(".library-picture[inert] iframe"));
+        }
+
+        var home = await DeployAndPreview();
+        Assert.Equal("http://test.localhost:12345/", home.GetAttribute("src"));
+        Assert.Equal("allow-scripts allow-same-origin", home.GetAttribute("sandbox"));
+        Assert.Empty((await Get("/library?view=list")).QuerySelectorAll("iframe"));
+        Assert.Empty((await Get("http://localhost/library")).QuerySelectorAll("iframe"));
+
+        pages["Widget.razor"] = "@page \"/widget\"";
+        var widget = await DeployAndPreview();
+        Assert.Equal("http://test.localhost:12345/widget", widget.GetAttribute("src"));
+        Assert.Equal("allow-scripts", widget.GetAttribute("sandbox"));
+
+        await apps.StopAsync("Counter");
+        Assert.Empty((await Get("/library")).QuerySelectorAll("iframe"));
+    }
+
+    [Fact]
     public async Task PinningFromTheHomePageOpensTheWidgetOnThisBrowsersDesk()
     {
         PublishWeather();
@@ -73,6 +107,64 @@ public sealed class DashboardPageTests : IAsyncDisposable
 
         using var other = host.CreateClient();
         Assert.Empty(new HtmlParser().ParseDocument(await other.GetStringAsync("/")).QuerySelectorAll("iframe"));
+    }
+
+    [Fact]
+    public async Task DeskTabsRememberSelectionAndLibraryFormsKeepTheirOriginalTarget()
+    {
+        PublishWeather();
+        var home = await Get("/");
+        var newDesk = Link(home, "New desk");
+        var work = await Submit(await Get(newDesk), newDesk, "save-desk", new()
+        {
+            ["Input.Name"] = "Work", ["Input.CopyId"] = "",
+        });
+        Assert.Equal("Work · Verk", work.Title);
+        Assert.Equal("Work", work.QuerySelector(".desk-tabs [aria-current]")?.TextContent.Trim());
+        Assert.Equal(work.Title, (await Get("/")).Title);
+        var library = await Get("/library");
+        Assert.NotNull(library.QuerySelector("button[title='Pin to Work']"));
+
+        var original = await Get(Link(work, "My desk", ".desk-tabs"));
+        await Submit(library, "/library", "pin-Weather", new() { ["Input.Pin"] = "true" });
+        Assert.Empty((await Get("/")).QuerySelectorAll("iframe"));
+        var pinned = await Get(Link(original, "Work"));
+        Assert.Single(pinned.QuerySelectorAll("iframe"));
+        Assert.Null(pinned.QuerySelector(".desk-choices .pin-button"));
+        var copy = Link(pinned, "New desk");
+        var source = await Get(copy);
+        var id = Assert.Single(source.QuerySelectorAll("option"), o => o.TextContent == "Copy Work").GetAttribute("value")!;
+        var copied = await Submit(source, copy, "save-desk", new() { ["Input.Name"] = "Focus", ["Input.CopyId"] = id });
+        Assert.Single(copied.QuerySelectorAll("iframe"));
+        var rename = Link(copied, "Rename");
+        var renamed = await Submit(await Get(rename), rename, "save-desk", new() { ["Input.Name"] = "Studio" });
+        Assert.Equal("Studio · Verk", renamed.Title);
+        Assert.Single(renamed.QuerySelectorAll("iframe"));
+        Assert.Equal(["My desk", "Work", "Studio"], renamed.QuerySelectorAll(".desk-tabs a:not(.desk-new)").Select(a => a.TextContent.Trim()));
+    }
+
+    [Fact]
+    public async Task SavingFromTheRootAfterSwitchingTabsStillUpdatesTheDisplayedDesk()
+    {
+        PublishWeather();
+        var home = await Get("/");
+        var pin = home.QuerySelector("input[value='pin-Weather']")!.Closest("form")!;
+        var target = Link(home, "My desk", ".desk-tabs");
+        Assert.Equal(target, pin.GetAttribute("action"));
+        await Submit(home, target, "pin-Weather", new() { ["Input.Pin"] = "true" });
+        var editor = await Get("/");
+        var field = editor.QuerySelector("input[name='Changes.Layout']")!;
+        Assert.Equal(target, field.Closest("form")!.GetAttribute("action"));
+        field.SetAttribute("value", """[{"JobId":"Weather","Removed":true}]""");
+
+        var create = Link(editor, "New desk");
+        var copy = await Submit(await Get(create), create, "save-desk", new()
+        {
+            ["Input.Name"] = "Copy", ["Input.CopyId"] = "0",
+        });
+        var cleared = await Submit(editor, target, "save-layout", []);
+        Assert.Empty(cleared.QuerySelectorAll("iframe"));
+        Assert.Single((await Get(Link(copy, "Copy"))).QuerySelectorAll("iframe"));
     }
 
     [Fact]
@@ -211,7 +303,7 @@ public sealed class DashboardPageTests : IAsyncDisposable
         }
         using var content = new FormUrlEncodedContent(fields);
         using var response = await browser.PostAsync(path, content);
-        Assert.Equal(path, response.RequestMessage!.RequestUri!.AbsolutePath);
+        Assert.Equal(new Uri(browser.BaseAddress!, path).AbsolutePath, response.RequestMessage!.RequestUri!.AbsolutePath);
         response.EnsureSuccessStatusCode();
         return new HtmlParser().ParseDocument(await response.Content.ReadAsStringAsync());
     }

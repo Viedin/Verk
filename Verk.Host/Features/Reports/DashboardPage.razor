@@ -7,7 +7,7 @@
 @inject IOptions<VerkOptions> Options
 @inject NavigationManager Navigation
 
-<PageTitle>My desk · Verk</PageTitle>
+<PageTitle>@current.Name · Verk</PageTitle>
 <HeadContent>
     <link rel="stylesheet" href="@Assets["dashboard.css"]" />
     <script defer src="@Assets["dashboard.js"]"></script>
@@ -15,30 +15,35 @@
 </HeadContent>
 
 <SectionContent SectionName="desk-actions">
-    <div class="desk-actions">
+    <DeskTabs Current="current" Desks="desks">
         @if (Arranging)
         {
-            <a class="button button-secondary" href="./">Done</a>
+            <a class="button button-secondary" href="@current.Url">Done</a>
         }
         else
         {
             @if (pins.Length > 0)
             {
-                <a class="button button-secondary desk-arrange" href="./?arrange=true">
-                    <DeskIcon Name="layout-grid" />Edit<span class="visually-hidden"> My desk</span>
+                <a class="button button-secondary desk-arrange" href="@(current.Url + "&arrange=true")">
+                    <DeskIcon Name="layout-grid" />Edit<span class="visually-hidden">@($" {current.Name}")</span>
                 </a>
             }
-            <DashboardPicker Choices="choices" Publications="publications" Widgets="widgets" HasPins="@(pins.Length > 0)" />
+            else
+            {
+                <a class="button button-secondary" href="@(current.Url + "&manage=rename")">Rename</a>
+            }
+            <DashboardPicker DeskName="@current.Name" Choices="choices" Publications="publications" Widgets="widgets" HasPins="@(pins.Length > 0)" />
         }
-    </div>
+    </DeskTabs>
 </SectionContent>
 
 <div class="desk @(Arranging ? "arranging" : null)">
-    <PageHeader Title="My desk">
+    <PageHeader Title="@current.Name">
         <Actions>
             @if (!Arranging && pins.Length > 0)
             {
-                <EditForm Model="Changes" FormName="save-layout" OnSubmit="Save" class="desk-save">
+                <EditForm Model="Changes" FormName="save-layout" OnSubmit="Save" class="desk-save" action="@current.Url">
+                    <a class="button button-secondary" href="@(current.Url + "&manage=rename")">Rename</a>
                     <input type="hidden" name="Changes.Layout" value="@JsonSerializer.Serialize(layout)" />
                     <button class="button-secondary desk-fit" type="button" title="Close gaps and arrange automatically">
                         <DeskIcon Name="layout-grid" />Auto-fit
@@ -49,6 +54,11 @@
             }
         </Actions>
     </PageHeader>
+
+    @if (DeskId == current.Id && Manage is "new" or "rename")
+    {
+        <DeskForm Current="current" Desks="desks" Rename="@(Manage == "rename")" />
+    }
 
     @if (error is not null)
     {
@@ -101,7 +111,7 @@
                 var app = apps.Contains(id) ? Apps.Describe(id) : null;
                 var publication = publications.GetValueOrDefault(id);
                 var document = publication?.Report is { } report ? previews.GetValueOrDefault(report.Run.Id) : null;
-                <DeskTile @key="id" Tile="tile" App="app" Publication="publication" Document="document"
+                <DeskTile @key="id" Desk="current" Tile="tile" App="app" Publication="publication" Document="document"
                           CanEmbed="canEmbedApps" Home="@(!appWidgets.Contains(id))" Arranging="Arranging" Move="@Move" />
             }
         </div>
@@ -112,6 +122,12 @@
 @code {
     [CascadingParameter]
     private HttpContext Context { get; set; } = null!;
+
+    [SupplyParameterFromQuery(Name = "desk")]
+    private string? DeskId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "manage")]
+    private string? Manage { get; set; }
 
     [SupplyParameterFromQuery(Name = "arrange")]
     private bool Arranging { get; set; }
@@ -125,6 +141,8 @@
     [SupplyParameterFromForm(FormName = "save-layout")]
     private LayoutInput? Changes { get; set; }
 
+    private DashboardDesk current = null!;
+    private DashboardDesk[] desks = [];
     private DashboardTile[] layout = [];
     private bool canEmbedApps;
     private string[] choices = [];
@@ -138,13 +156,15 @@
 
     protected override void OnInitialized()
     {
+        desks = Dashboard.Desks(Context);
+        current = Dashboard.OpenDesk(Context, DeskId);
         canEmbedApps = Options.Value.CanEmbedApps(Navigation.BaseUri);
         Input ??= new();
         Changes ??= new();
         apps = Dashboard.DeployedApps();
         widgets = Dashboard.DeployedWidgets().ToHashSet();
         publications = Reports.WidgetStatuses();
-        layout = Dashboard.Layout(Context);
+        layout = Dashboard.Layout(Context, current.Id);
         pins = layout.Select(tile => tile.JobId).Where(id => widgets.Contains(id) || apps.Contains(id)).ToArray();
         choices = apps.Concat(widgets.Order()).Except(pins).ToArray();
         appWidgets = Dashboard.AppWidgets(pins.Intersect(apps).ToArray());
@@ -153,11 +173,11 @@
 
     private void Swap()
     {
-        if (Input is { First: { } first, Second: { } second })
+        if (DeskId == current.Id && Input is { First: { } first, Second: { } second })
         {
-            Dashboard.Swap(Context, first, second);
+            Dashboard.Swap(Context, first, second, current.Id);
         }
-        Navigation.NavigateTo("./");
+        Navigation.NavigateTo(current.Url);
     }
 
     private void Save()
@@ -172,13 +192,13 @@
             updated = null;
         }
 
-        if (updated is null || !Dashboard.SaveLayout(Context, updated))
+        if (DeskId != current.Id || updated is null || !Dashboard.SaveLayout(Context, updated, current.Id))
         {
-            error = "Couldn’t save the layout. Reload My desk and try arranging your widgets again.";
+            error = "Couldn’t save the layout. Reload the desk and try arranging your widgets again.";
             return;
         }
 
-        Navigation.NavigateTo("./");
+        Navigation.NavigateTo(current.Url);
     }
 
     private sealed class LayoutInput

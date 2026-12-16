@@ -1,0 +1,67 @@
+@inject DashboardStore Dashboard
+@inject NavigationManager Navigation
+
+<dialog open aria-labelledby="desk-form-title" class="desk-dialog">
+    <EditForm Model="Input" FormName="save-desk" OnSubmit="Save">
+        <h2 id="desk-form-title">@(Rename ? "Rename desk" : "New desk")</h2>
+        @if (error is not null)
+        {
+            <p class="alert" role="alert">@error</p>
+        }
+        <div class="field">
+            <label for="desk-name">Desk name</label>
+            <InputText id="desk-name" @bind-Value="Input!.Name" maxlength="@DashboardDesk.MaxNameLength"
+                       required autofocus placeholder="e.g. Studio" />
+        </div>
+        @if (!Rename)
+        {
+            <div class="field">
+                <label for="desk-source">Start with</label>
+                <InputSelect id="desk-source" @bind-Value="Input!.CopyId">
+                    <option value="">Empty desk</option>
+                    @foreach (var desk in Desks)
+                    {
+                        <option value="@desk.Id">Copy @desk.Name</option>
+                    }
+                </InputSelect>
+            </div>
+        }
+        <div class="form-actions">
+            <a class="button button-secondary" href="@Current.Url">Cancel</a>
+            <button type="submit">@(Rename ? "Save" : "Create desk")</button>
+        </div>
+    </EditForm>
+</dialog>
+
+@code {
+    [CascadingParameter] private HttpContext Context { get; set; } = null!;
+    [Parameter, EditorRequired] public DashboardDesk Current { get; set; } = null!;
+    [Parameter, EditorRequired] public DashboardDesk[] Desks { get; set; } = [];
+    [Parameter] public bool Rename { get; set; }
+
+    [SupplyParameterFromForm(FormName = "save-desk")]
+    private DeskInput? Input { get; set; }
+    private string? error;
+
+    protected override void OnInitialized() => Input ??= new() { Name = Rename ? Current.Name : null };
+
+    private void Save()
+    {
+        try
+        {
+            var desk = Dashboard.SaveDesk(Context, Input?.Name, Rename ? Current.Id : null,
+                Input?.CopyId is { Length: > 0 } source ? source : null);
+            Navigation.NavigateTo(desk.Url);
+        }
+        catch (ApiProblem problem)
+        {
+            error = problem.Explanation;
+        }
+    }
+
+    private sealed class DeskInput
+    {
+        public string? Name { get; set; }
+        public string? CopyId { get; set; }
+    }
+}

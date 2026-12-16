@@ -2,8 +2,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Verk.Host.Features.Reports;
 
-[PrimaryKey(nameof(BrowserId), nameof(JobId))]
-public sealed record DashboardPin(string BrowserId, string JobId)
+[PrimaryKey(nameof(BrowserId), nameof(DeskId), nameof(JobId))]
+public sealed record DashboardPin(string BrowserId, string DeskId, string JobId)
 {
     public int Position { get; set; }
 

@@ -2,8 +2,8 @@
 
 <details class="desk-add">
     <summary class="button"><DeskIcon Name="add" />Add</summary>
-    <div class="desk-menu" role="group" aria-label="Add to My desk">
-        <h2>Add to My desk</h2>
+    <div class="desk-menu" role="group" aria-label="Add to @DeskName">
+        <h2>Add to @DeskName</h2>
         @if (Choices.Count > 5)
         {
             <label class="desk-search" hidden>
@@ -39,6 +39,9 @@
 </details>
 
 @code {
+    [Parameter, EditorRequired]
+    public string DeskName { get; set; } = "";
+
     [Parameter, EditorRequired]
     public IReadOnlyList<string> Choices { get; set; } = [];
 

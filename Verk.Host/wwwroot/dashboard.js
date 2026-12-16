@@ -2,6 +2,12 @@
     const desk = document.querySelector(".desk");
     const actions = document.querySelector(".desk-actions");
     const openMenu = () => actions.querySelector("details[open]");
+    const dialog = desk.querySelector(".desk-dialog");
+    if (dialog) {
+        dialog.close();
+        dialog.showModal();
+        dialog.addEventListener("cancel", () => dialog.querySelector("a.button-secondary").click());
+    }
 
     document.addEventListener("pointerdown", event => {
         const menu = openMenu();

@@ -251,7 +251,7 @@ else
             <AntiforgeryToken />
             <label class="checkbox">
                 <input type="checkbox" name="@nameof(ConfirmDelete)" value="true" required />
-                <span>Delete every version of <strong>@job.Id</strong>, its state, pins on My desk and any app database. Past runs and their outputs stay.</span>
+                <span>Delete every version of <strong>@job.Id</strong>, its state, pins on all desks and any app database. Past runs and their outputs stay.</span>
             </label>
             <button class="button-danger">Delete @job.Current.Kind.ToLowerInvariant()</button>
         </form>

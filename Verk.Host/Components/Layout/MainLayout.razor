@@ -18,12 +18,12 @@
                     </a>
                 }
             </nav>
-            <SectionOutlet SectionName="desk-actions" />
         </div>
         <a class="kit-link" href="start" aria-current="@(section == "start" ? "page" : null)">Get started</a>
         <a href="settings" aria-current="@(InSettings ? "page" : null)"><DeskIcon Name="settings" />Settings</a>
     </div>
 </header>
+<SectionOutlet SectionName="desk-actions" />
 
 @if (InSettings)
 {
@@ -48,7 +48,7 @@
 @code {
     private static readonly (string Href, string Label, string Icon)[] Sections =
     [
-        ("", "My desk", "desk"),
+        ("", "Desks", "desk"),
         ("library", "Library", "library"),
         ("jobs", "Jobs", "clock"),
         ("runs", "Runs", "runs"),

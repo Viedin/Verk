@@ -27,6 +27,8 @@ public sealed class VerkDbContext(DbContextOptions<VerkDbContext> options) : DbC
 
     public DbSet<RunReport> RunReports => Set<RunReport>();
 
+    public DbSet<DashboardDesk> DashboardDesks => Set<DashboardDesk>();
+
     public DbSet<DashboardPin> DashboardPins => Set<DashboardPin>();
 
     public DbSet<ApiToken> ApiTokens => Set<ApiToken>();

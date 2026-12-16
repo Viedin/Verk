@@ -48,7 +48,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-// Interactive app frames can use their own origin. Keep the dashboard out of those frames.
+// App frames can use their own origin. Keep the dashboard out of those frames.
 app.Use((context, next) =>
 {
     context.Response.Headers.ContentSecurityPolicy = "frame-ancestors 'none'; frame-src http://*.localhost:*";
